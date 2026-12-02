@@ -5,6 +5,7 @@ import {
   DEFAULT_TRACK_ERROR,
   getMediaErrorMessage,
   getTrackErrorMessage,
+  isDeleteNotFoundError,
   isPathConflictError,
   isPathNotFoundError,
   isTransientError,
@@ -99,6 +100,23 @@ describe("isPathConflictError", () => {
       isPathConflictError(dropboxError(409, { error_summary: "path/not_found/.." }))
     ).toBe(false);
     expect(isPathConflictError(new TypeError("Failed to fetch"))).toBe(false);
+  });
+});
+
+describe("isDeleteNotFoundError", () => {
+  it("is true when nothing is at the path to delete", () => {
+    const error = dropboxError(409, {
+      error_summary: "path_lookup/not_found/..",
+    });
+
+    expect(isDeleteNotFoundError(error)).toBe(true);
+  });
+
+  it("is false for other errors", () => {
+    expect(
+      isDeleteNotFoundError(dropboxError(409, { error_summary: "path/not_found/.." }))
+    ).toBe(false);
+    expect(isDeleteNotFoundError(new TypeError("Failed to fetch"))).toBe(false);
   });
 });
 
