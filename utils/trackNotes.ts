@@ -111,7 +111,7 @@ function getHeadingText(line: string) {
 /**
  * Gets "id:abc" from "<!-- track: id:abc -->", or null for any other line
  */
-function getTrackIdFromLine(line: string) {
+export function getTrackIdFromLine(line: string) {
   const text = line.trim();
   if (!text.startsWith(TRACK_COMMENT_START) || !text.endsWith(TRACK_COMMENT_END)) {
     return null;

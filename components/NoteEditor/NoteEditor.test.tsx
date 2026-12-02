@@ -1,0 +1,159 @@
+import { EditorView } from "@codemirror/view";
+import { act, cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { NoteEditor } from "@/components/NoteEditor/NoteEditor";
+
+function getView(container: HTMLElement) {
+  const editor = container.querySelector(".cm-editor") as HTMLElement;
+  return EditorView.findFromDOM(editor) as EditorView;
+}
+
+// Types at the end of the text, the way the user would
+function typeAtEnd(view: EditorView, text: string) {
+  act(() => {
+    const end = view.state.doc.length;
+    view.dispatch({ changes: { from: end, insert: text }, userEvent: "input.type" });
+  });
+}
+
+describe("NoteEditor", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("shows the text and names the editor", () => {
+    const { container } = render(
+      <NoteEditor ariaLabel="Note for Intro" value="Needs more bass" />
+    );
+
+    const content = container.querySelector(".cm-content") as HTMLElement;
+    expect(content.textContent).toBe("Needs more bass");
+    expect(content.getAttribute("aria-label")).toBe("Note for Intro");
+  });
+
+  it("reports what the user types", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <NoteEditor ariaLabel="Note" onChange={onChange} value="A" />
+    );
+
+    typeAtEnd(getView(container), "B");
+
+    expect(onChange).toHaveBeenCalledWith("AB");
+  });
+
+  it("shows a new value without reporting it as a change", () => {
+    const onChange = vi.fn();
+    const { container, rerender } = render(
+      <NoteEditor ariaLabel="Note" onChange={onChange} value="Old" />
+    );
+
+    rerender(<NoteEditor ariaLabel="Note" onChange={onChange} value="New" />);
+
+    expect(getView(container).state.doc.toString()).toBe("New");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps the user's text when a new value comes while it has focus", () => {
+    const { container, rerender } = render(
+      <NoteEditor ariaLabel="Note" value="Typing" />
+    );
+    const view = getView(container);
+    vi.spyOn(view, "hasFocus", "get").mockReturnValue(true);
+
+    rerender(<NoteEditor ariaLabel="Note" value="From elsewhere" />);
+
+    expect(view.state.doc.toString()).toBe("Typing");
+  });
+
+  it("calls the latest onChange after a rerender", () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { container, rerender } = render(
+      <NoteEditor ariaLabel="Note" onChange={first} value="" />
+    );
+
+    rerender(<NoteEditor ariaLabel="Note" onChange={second} value="" />);
+    typeAtEnd(getView(container), "A");
+
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith("A");
+  });
+
+  it("switches between preview and source mode", () => {
+    const { container, rerender } = render(
+      <NoteEditor ariaLabel="Note" value="**bold**" />
+    );
+    const editor = () => container.querySelector(".cm-editor") as HTMLElement;
+    expect(editor().classList.contains("cm-source")).toBe(false);
+
+    rerender(<NoteEditor ariaLabel="Note" mode="source" value="**bold**" />);
+
+    expect(editor().classList.contains("cm-source")).toBe(true);
+    expect(container.querySelector(".cm-content")?.textContent).toBe("**bold**");
+  });
+
+  it("hides markdown marks in preview mode", () => {
+    const { container } = render(<NoteEditor ariaLabel="Note" value="**bold**" />);
+
+    expect(container.querySelector(".cm-content")?.textContent).toBe("bold");
+  });
+
+  it("does not let the user edit a read-only editor", () => {
+    const { container } = render(
+      <NoteEditor ariaLabel="Note" readOnly={true} value="A" />
+    );
+
+    const content = container.querySelector(".cm-content") as HTMLElement;
+    expect(content.getAttribute("contenteditable")).toBe("false");
+  });
+
+  it("toggles a task when the user clicks its checkbox", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <NoteEditor ariaLabel="Note" onChange={onChange} value="- [ ] Fix the click" />
+    );
+
+    const checkbox = container.querySelector(".cm-lp-check") as HTMLElement;
+    act(() => {
+      checkbox.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+
+    expect(onChange).toHaveBeenCalledWith("- [x] Fix the click");
+  });
+
+  it("does not toggle a task in a read-only editor", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <NoteEditor
+        ariaLabel="Note"
+        onChange={onChange}
+        readOnly={true}
+        value="- [ ] Fix the click"
+      />
+    );
+
+    const checkbox = container.querySelector(".cm-lp-check") as HTMLElement;
+    act(() => {
+      checkbox.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(getView(container).state.doc.toString()).toBe("- [ ] Fix the click");
+  });
+
+  it("labels a track comment for a track not in the playlist", () => {
+    const { container } = render(
+      <NoteEditor
+        ariaLabel="Notes file"
+        trackIds={new Set(["id:other"])}
+        value={"## Old Take\n<!-- track: id:gone -->\nKept"}
+      />
+    );
+
+    expect(container.querySelector(".cm-lp-trackLabel")?.textContent).toBe(
+      "Not in this playlist"
+    );
+  });
+});
