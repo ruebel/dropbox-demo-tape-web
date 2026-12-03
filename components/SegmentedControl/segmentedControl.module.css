@@ -1,0 +1,27 @@
+.group {
+  border: 1px solid var(--disabled);
+  border-radius: 8px;
+  display: flex;
+  overflow: hidden;
+  width: max-content;
+}
+
+.option {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  padding: 4px 10px;
+}
+
+.option:hover {
+  color: var(--primary);
+}
+
+.option[aria-pressed="true"] {
+  background-color: var(--highlight-dark);
+  color: var(--white);
+}
+
+.option:focus-visible {
+  outline: var(--outline);
+  outline-offset: -3px;
+}
