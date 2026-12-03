@@ -15,7 +15,6 @@ import { playlistAtom } from "@/state/playlists";
 import { HOME } from "@/utils/constants";
 import { getPathWithoutFileName } from "@/utils/file";
 import { Playlist } from "@/utils/types";
-import { hasTrackText } from "@/utils/trackNotes";
 import { editPlaylistUrl } from "@/utils/url";
 import { useAtom, useAtomValue } from "jotai";
 import dynamic from "next/dynamic";
@@ -119,7 +118,8 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
               !isFolderPlaylist && track.errorCode === "not_found";
             const row = (
               <Track
-                hasNotes={hasTrackText(trackNotes.get(track.id))}
+                hasLyrics={!!trackNotes.get(track.id)?.lyrics}
+                hasNote={!!trackNotes.get(track.id)?.note}
                 index={index + 1}
                 onClick={handleTrackClick}
                 showErrorTooltip={!isMissing}

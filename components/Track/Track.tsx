@@ -20,11 +20,23 @@ import { useAtomValue } from "jotai";
 import { useId } from "react";
 import styles from "./track.module.css";
 
+/**
+ * What a track has, for its notes icon: "notes", "lyrics", "notes and
+ * lyrics", or null for neither
+ */
+function getNotesKind(hasNote: boolean, hasLyrics: boolean) {
+  if (hasNote && hasLyrics) return "notes and lyrics";
+  if (hasNote) return "notes";
+  if (hasLyrics) return "lyrics";
+  return null;
+}
+
 type TrackProps = {
   // The folder the track's file is in, shown under the title
   folder?: string;
-  // Shows a notes icon after the name when the track has a note or lyrics
-  hasNotes?: boolean;
+  // Show a notes icon after the name when the track has lyrics or a note
+  hasLyrics?: boolean;
+  hasNote?: boolean;
   index: number;
   onClick: (id: string) => void;
   // False when the error message is already shown next to the track
@@ -34,7 +46,8 @@ type TrackProps = {
 
 export function Track({
   folder,
-  hasNotes = false,
+  hasLyrics = false,
+  hasNote = false,
   index,
   onClick,
   showErrorTooltip = true,
@@ -52,6 +65,8 @@ export function Track({
   const sessionError = useAtomValue(sessionTrackErrorsAtom)[track.id];
   const error = track.error || sessionError;
   const hasErrorTooltip = !!error && showErrorTooltip;
+  const notesTooltipId = useId();
+  const notesKind = getNotesKind(hasNote, hasLyrics);
 
   return (
     <button
@@ -88,10 +103,14 @@ export function Track({
       <span className={styles.title}>
         <span className={styles.nameRow}>
           <span className={styles.trackName}>{removeExtension(track.name)}</span>
-          {hasNotes && (
+          {notesKind && (
             <span className={styles.notesIcon}>
               <NotesIcon size={16} />
-              <span className={styles.visuallyHidden}>, has notes</span>
+              <span className={styles.visuallyHidden}>, has {notesKind}</span>
+              {/* Shown on hover. Screen readers get the text above. */}
+              <span aria-hidden="true">
+                <Tooltip id={notesTooltipId}>Track has {notesKind}</Tooltip>
+              </span>
             </span>
           )}
         </span>

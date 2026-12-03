@@ -168,18 +168,33 @@ describe("Track", () => {
     expect(document.querySelector("[class*=folder]")).toBeNull();
   });
 
-  it("marks a track that has notes, for screen readers too", () => {
+  it.each([
+    { hasLyrics: false, hasNote: true, kind: "notes" },
+    { hasLyrics: true, hasNote: false, kind: "lyrics" },
+    { hasLyrics: true, hasNote: true, kind: "notes and lyrics" },
+  ])("marks a track that has $kind", ({ hasLyrics, hasNote, kind }) => {
     render(
       <Provider store={createStore()}>
-        <Track hasNotes={true} index={1} onClick={() => {}} track={makeTrack()} />
+        <Track
+          hasLyrics={hasLyrics}
+          hasNote={hasNote}
+          index={1}
+          onClick={() => {}}
+          track={makeTrack()}
+        />
       </Provider>
     );
 
-    const button = screen.getByRole("button");
-    expect(button.textContent).toContain("Song, has notes");
-    expect(
-      button.querySelector("[class*=notesIcon] svg")?.getAttribute("aria-hidden")
-    ).toBe("true");
+    const icon = screen.getByRole("button").querySelector("[class*=notesIcon]");
+    // Shown on hover
+    expect(icon?.querySelector("[role=tooltip]")?.textContent).toBe(`Track has ${kind}`);
+    // Read by screen readers, after the track name
+    expect(icon?.querySelector("[class*=visuallyHidden]")?.textContent).toBe(`, has ${kind}`);
+    // The icon and the hover text are not read twice
+    expect(icon?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(icon?.querySelector("[role=tooltip]")?.parentElement?.getAttribute("aria-hidden")).toBe(
+      "true"
+    );
   });
 
   it("does not mark a track without notes", () => {

@@ -119,6 +119,15 @@
   color: var(--muted);
   display: flex;
   flex: none;
+  /* Anchors its Tooltip */
+  position: relative;
+  /* Hidden even when a failed track's row shows its error Tooltip */
+  --tooltip-display: none;
+}
+
+/* Shows the Tooltip that says what the track has */
+.notesIcon:hover {
+  --tooltip-display: block;
 }
 
 /* Read by screen readers, not shown */
