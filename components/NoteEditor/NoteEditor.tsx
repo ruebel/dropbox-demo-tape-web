@@ -34,6 +34,22 @@ type NoteEditorProps = {
 // through onChange
 const fromProps = Annotation.define<boolean>();
 
+/**
+ * Replaces the editor's text with `value`, unless the user is typing in it
+ * or it already shows it. Not reported through onChange.
+ */
+function syncWithValue(view: EditorView, value: string) {
+  // The editor was removed, or the user is typing, or it already shows it
+  if (!view.dom.isConnected || view.hasFocus || view.state.doc.toString() === value) {
+    return;
+  }
+
+  view.dispatch({
+    annotations: fromProps.of(true),
+    changes: { from: 0, insert: value, to: view.state.doc.length },
+  });
+}
+
 function modeExtension(mode: NoteEditorMode) {
   return mode === "source" ? sourceMode : livePreview;
 }
@@ -122,8 +138,17 @@ export function NoteEditor({
               onChange?.(update.state.doc.toString());
             }
             if (update.focusChanged) {
-              if (update.view.hasFocus) onFocus?.();
-              else onBlur?.(update.state.doc.toString());
+              if (update.view.hasFocus) {
+                onFocus?.();
+              } else {
+                onBlur?.(update.state.doc.toString());
+                // The value can differ from what the user typed, such as a
+                // note with its blank lines trimmed. Show it once they are
+                // done. Waits, because an update cannot start another.
+                queueMicrotask(() =>
+                  syncWithValue(update.view, propsRef.current.value)
+                );
+              }
             }
           }),
         ],
@@ -138,13 +163,7 @@ export function NoteEditor({
   }, [compartments]);
 
   useEffect(() => {
-    const view = viewRef.current;
-    if (!view || view.hasFocus || view.state.doc.toString() === value) return;
-
-    view.dispatch({
-      annotations: fromProps.of(true),
-      changes: { from: 0, insert: value, to: view.state.doc.length },
-    });
+    if (viewRef.current) syncWithValue(viewRef.current, value);
   }, [value]);
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { EditorView } from "@codemirror/view";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { NoteEditor } from "@/components/NoteEditor/NoteEditor";
@@ -65,6 +65,28 @@ describe("NoteEditor", () => {
     rerender(<NoteEditor ariaLabel="Note" value="From elsewhere" />);
 
     expect(view.state.doc.toString()).toBe("Typing");
+  });
+
+  it("shows the latest value once the user is done typing", async () => {
+    const onBlur = vi.fn();
+    const onFocus = vi.fn();
+    const { container, rerender } = render(
+      <NoteEditor ariaLabel="Note" onBlur={onBlur} onFocus={onFocus} value="Typing" />
+    );
+    const view = getView(container);
+
+    act(() => view.focus());
+    await waitFor(() => expect(onFocus).toHaveBeenCalled());
+    // Like a note saved with its blank lines trimmed while the user types
+    rerender(
+      <NoteEditor ariaLabel="Note" onBlur={onBlur} onFocus={onFocus} value="Cleaned" />
+    );
+    expect(view.state.doc.toString()).toBe("Typing");
+
+    act(() => view.contentDOM.blur());
+
+    await waitFor(() => expect(view.state.doc.toString()).toBe("Cleaned"));
+    expect(onBlur).toHaveBeenCalledWith("Typing");
   });
 
   it("calls the latest onChange after a rerender", () => {
