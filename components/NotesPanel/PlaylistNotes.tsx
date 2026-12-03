@@ -1,4 +1,5 @@
 import { NoteEditor } from "@/components/NoteEditor/NoteEditor";
+import { useAudio } from "@/hooks/useAudio";
 import {
   editNotesTextAtom,
   notesPathAtom,
@@ -28,6 +29,7 @@ export function PlaylistNotes({ playlistId }: PlaylistNotesProps) {
   const { editorMode } = useAtomValue(notesSettingsAtom);
   const editText = useSetAtom(editNotesTextAtom);
   const save = useSetAtom(saveNotesAtom);
+  const { onPlayFrom } = useAudio();
 
   // Saves edits that are left when the tab closes without a blur
   useEffect(() => () => void save(playlistId), [playlistId, save]);
@@ -47,6 +49,10 @@ export function PlaylistNotes({ playlistId }: PlaylistNotesProps) {
           mode={editorMode}
           onBlur={() => save(playlistId)}
           onChange={(text) => editText({ playlistId, text })}
+          // Plays the track whose section has the timestamp
+          onTimestampClick={(ms, trackId) => {
+            if (playlist && trackId) onPlayFrom(playlist.meta.id, trackId, ms);
+          }}
           placeholder="Add notes for this playlist…"
           tracks={playlist?.data.tracks}
           value={state.text}

@@ -33,7 +33,7 @@ type TrackNotesEditorProps = {
  * while nothing plays.
  */
 export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
-  const { track } = useAudio();
+  const { onPlayFrom, track } = useAudio();
   const playingPlaylistId = useAtomValue(playingPlaylistIdAtom);
   const state = useAtomValue(notesStateAtom(playingPlaylistId));
   const trackNotes = useAtomValue(trackNotesAtom(playingPlaylistId));
@@ -82,6 +82,7 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
               update: { [trackMode]: text },
             })
           }
+          onTimestampClick={(ms) => onPlayFrom(playingPlaylistId, track.id, ms)}
           placeholder={isLyrics ? "Add lyrics…" : "Add a note…"}
           value={trackNotes.get(track.id)?.[trackMode] ?? ""}
         />

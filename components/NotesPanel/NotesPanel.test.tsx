@@ -7,7 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { uploadFile } from "@/api/file";
 import { createNotes, downloadNotes, saveNotes } from "@/api/notes";
 import { NotesPanel } from "@/components/NotesPanel/NotesPanel";
-import { playingPlaylistIdAtom, playingTrackIdAtom } from "@/state/audio";
+import {
+  audioStateAtom,
+  playingPlaylistIdAtom,
+  playingTrackIdAtom,
+  seekToAtom,
+  startAtAtom,
+} from "@/state/audio";
 import { isAuthenticatedAtom } from "@/state/dropbox";
 import { notesSettingsAtom, notesStateAtom, NotesState } from "@/state/notes";
 import { playlistsAtom } from "@/state/playlists";
@@ -88,6 +94,23 @@ function getView(name: string) {
   return EditorView.findFromDOM(content.closest(".cm-editor") as HTMLElement) as EditorView;
 }
 
+// A store whose notes have a timestamp in the intro's note
+function makeStoreWithTimestamp() {
+  const store = makeStore();
+  store.set(
+    notesStateAtom(DEMOS.meta.id),
+    readyState(NOTES.replace("Needs more **bass**.", "Needs more **bass** at 1:20."))
+  );
+  return store;
+}
+
+function clickTimestamp(text: string) {
+  const timestamp = screen.getByText(text, { selector: ".cm-lp-time" });
+  act(() => {
+    timestamp.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  });
+}
+
 // Types at the start of the text, the way the user would
 function typeAtStart(view: EditorView, text: string) {
   act(() => {
@@ -121,6 +144,18 @@ describe("NotesPanel", () => {
       renderPanel(makeStore());
 
       expect(screen.getByText("Not in this playlist")).toBeTruthy();
+    });
+
+    it("plays a section's track from a timestamp the user clicks", () => {
+      const store = makeStoreWithTimestamp();
+      renderPanel(store);
+
+      clickTimestamp("1:20");
+
+      expect(store.get(playingPlaylistIdAtom)).toBe(DEMOS.meta.id);
+      expect(store.get(playingTrackIdAtom)).toBe(intro.id);
+      expect(store.get(audioStateAtom)).toBe("loading");
+      expect(store.get(startAtAtom)).toEqual({ ms: 80_000, trackId: intro.id });
     });
 
     it("shows the text as it is in source mode, and keeps the choice", () => {
@@ -197,6 +232,19 @@ describe("NotesPanel", () => {
       expect(editorText("Note for Intro")).toBe("Needs more bass.");
       // The bottom bar has the playback buttons
       expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+    });
+
+    it("moves the playing track to a timestamp the user clicks", () => {
+      const store = makeStoreWithTimestamp();
+      store.set(playingPlaylistIdAtom, DEMOS.meta.id);
+      store.set(playingTrackIdAtom, intro.id);
+      store.set(audioStateAtom, "playing");
+      showTrackTab(store);
+
+      clickTimestamp("1:20");
+
+      expect(store.get(seekToAtom)).toBe(80_000);
+      expect(store.get(audioStateAtom)).toBe("playing");
     });
 
     it("shows the note as plain text in source mode", () => {
