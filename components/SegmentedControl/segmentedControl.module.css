@@ -12,6 +12,15 @@
   padding: 4px 10px;
 }
 
+/* Rounded like the group, so the focus ring follows its corners */
+.option:first-child {
+  border-radius: 7px 0 0 7px;
+}
+
+.option:last-child {
+  border-radius: 0 7px 7px 0;
+}
+
 .option:hover {
   color: var(--primary);
 }
@@ -21,7 +30,13 @@
   color: var(--white);
 }
 
+/* No ring after a click or tap, which the app's button styles add to every
+   focused button */
+.option:focus {
+  outline: none;
+}
+
+/* A ring inside the button for keyboard focus, clear of the group's border */
 .option:focus-visible {
-  outline: var(--outline);
-  outline-offset: -3px;
+  box-shadow: inset 0 0 0 2px var(--highlight);
 }
