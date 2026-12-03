@@ -3,6 +3,7 @@
 import { ButtonLink } from "@/components/ButtonLink/ButtonLink";
 import { useAudio } from "@/hooks/useAudio";
 import { useLoadNotes } from "@/hooks/useLoadNotes";
+import { useAutoSaveNotes } from "@/hooks/useAutoSaveNotes";
 import { useWarnUnsavedNotes } from "@/hooks/useWarnUnsavedNotes";
 import { playingPlaylistIdAtom } from "@/state/audio";
 import { notesSettingsAtom } from "@/state/notes";
@@ -23,6 +24,7 @@ export function PlayerNotes() {
   const setSettings = useSetAtom(notesSettingsAtom);
   const [isOpen, setIsOpen] = useState(false);
   useLoadNotes(playingPlaylistId || null, { onlyIfNotLoaded: true });
+  useAutoSaveNotes([playingPlaylistId]);
   useWarnUnsavedNotes([playingPlaylistId]);
 
   if (!track) return null;

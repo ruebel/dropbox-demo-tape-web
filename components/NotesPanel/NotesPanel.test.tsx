@@ -440,6 +440,36 @@ describe("NotesPanel", () => {
       expect(screen.queryByRole("alert")).toBeNull();
     });
 
+    it("saves 2 seconds after the user stops typing, while the editor has focus", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        vi.mocked(saveNotes).mockResolvedValue({
+          id: "id:notes",
+          path: "/Band/Demos.md",
+          rev: "r2",
+        });
+        const store = makeStore();
+        store.set(playingPlaylistIdAtom, DEMOS.meta.id);
+        store.set(playingTrackIdAtom, intro.id);
+        store.set(notesSettingsAtom, { panelTab: "track" });
+        renderPanel(store);
+        const view = getView("Note for Intro");
+        act(() => view.focus());
+
+        typeAtStart(view, "Louder. ");
+        act(() => vi.advanceTimersByTime(1999));
+        expect(saveNotes).not.toHaveBeenCalled();
+
+        await act(async () => vi.advanceTimersByTime(1));
+
+        expect(view.hasFocus).toBe(true);
+        expect(saveNotes).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(saveNotes).mock.calls[0][2]).toContain("Louder. Needs more **bass**.");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     describe("when a save merges while the user types", () => {
       // The next save conflicts, and the file in Dropbox is `theirs`
       function conflictWith(theirs: string) {

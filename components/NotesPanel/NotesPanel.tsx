@@ -4,6 +4,7 @@ import { IconButton } from "@/components/IconButton/IconButton";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
 import { useLoadNotes } from "@/hooks/useLoadNotes";
+import { useAutoSaveNotes } from "@/hooks/useAutoSaveNotes";
 import { useWarnUnsavedNotes } from "@/hooks/useWarnUnsavedNotes";
 import { playingPlaylistIdAtom } from "@/state/audio";
 import { DEFAULT_PANEL_WIDTH, notesSettingsAtom } from "@/state/notes";
@@ -67,6 +68,7 @@ export function NotesPanel({ playlistId }: NotesPanelProps) {
   const maxWidth = useMaxWidth();
   useLoadNotes(playlistId);
   useLoadNotes(playingPlaylistId && playingPlaylistId !== playlistId ? playingPlaylistId : null);
+  useAutoSaveNotes([playlistId, playingPlaylistId]);
   useWarnUnsavedNotes([playlistId, playingPlaylistId]);
 
   if (!settings.isPanelOpen) return null;
