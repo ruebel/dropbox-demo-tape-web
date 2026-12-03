@@ -55,16 +55,18 @@ describe("NoteEditor", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("keeps the user's text when a new value comes while it has focus", () => {
+  it("keeps the user's text when a new value only tidies it while it has focus", () => {
     const { container, rerender } = render(
       <NoteEditor ariaLabel="Note" value="Typing" />
     );
     const view = getView(container);
     vi.spyOn(view, "hasFocus", "get").mockReturnValue(true);
+    typeAtEnd(view, " more\n\n");
 
-    rerender(<NoteEditor ariaLabel="Note" value="From elsewhere" />);
+    // Like a note saved with its blank lines trimmed while the user types
+    rerender(<NoteEditor ariaLabel="Note" value="Typing more" />);
 
-    expect(view.state.doc.toString()).toBe("Typing");
+    expect(view.state.doc.toString()).toBe("Typing more\n\n");
   });
 
   it("shows the latest value once the user is done typing", async () => {
@@ -77,16 +79,65 @@ describe("NoteEditor", () => {
 
     act(() => view.focus());
     await waitFor(() => expect(onFocus).toHaveBeenCalled());
-    // Like a note saved with its blank lines trimmed while the user types
+    typeAtEnd(view, " more\n\n");
     rerender(
-      <NoteEditor ariaLabel="Note" onBlur={onBlur} onFocus={onFocus} value="Cleaned" />
+      <NoteEditor ariaLabel="Note" onBlur={onBlur} onFocus={onFocus} value="Typing more" />
     );
-    expect(view.state.doc.toString()).toBe("Typing");
+    expect(view.state.doc.toString()).toBe("Typing more\n\n");
 
     act(() => view.contentDOM.blur());
 
-    await waitFor(() => expect(view.state.doc.toString()).toBe("Cleaned"));
-    expect(onBlur).toHaveBeenCalledWith("Typing");
+    await waitFor(() => expect(view.state.doc.toString()).toBe("Typing more"));
+    expect(onBlur).toHaveBeenCalledWith("Typing more\n\n");
+  });
+
+  describe("a new value while the user types", () => {
+    // An editor with focus, showing `value`, with the cursor at the end
+    function renderFocused(value: string, onChange = vi.fn()) {
+      const result = render(<NoteEditor ariaLabel="Note" onChange={onChange} value={value} />);
+      const view = getView(result.container);
+      vi.spyOn(view, "hasFocus", "get").mockReturnValue(true);
+      act(() => view.dispatch({ selection: { anchor: view.state.doc.length } }));
+      const rerender = (next: string) =>
+        result.rerender(<NoteEditor ariaLabel="Note" onChange={onChange} value={next} />);
+      return { onChange, rerender, view };
+    }
+
+    it("merges someone else's change and keeps the cursor in place", () => {
+      const { onChange, rerender, view } = renderFocused("Verse\nChorus");
+      typeAtEnd(view, "!");
+      act(() => view.dispatch({ selection: { anchor: view.state.doc.length } }));
+      // The notes take what the user typed
+      rerender("Verse\nChorus!");
+      onChange.mockClear();
+
+      // A save merged in someone else's edit to the first line
+      rerender("Verse, theirs\nChorus!");
+
+      expect(view.state.doc.toString()).toBe("Verse, theirs\nChorus!");
+      expect(view.state.selection.main.head).toBe(view.state.doc.length);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("shows someone else's text when the user has not typed since", () => {
+      const { rerender, view } = renderFocused("Verse");
+
+      rerender("Their verse");
+
+      expect(view.state.doc.toString()).toBe("Their verse");
+    });
+
+    it("reports a merged text that keeps some of the user's text", () => {
+      const { onChange, rerender, view } = renderFocused("Verse\nChorus");
+      // Trimmed from the notes, so the value does not change
+      typeAtEnd(view, "\n\n");
+      onChange.mockClear();
+
+      rerender("Verse, theirs\nChorus");
+
+      expect(view.state.doc.toString()).toBe("Verse, theirs\nChorus\n\n");
+      expect(onChange).toHaveBeenCalledWith("Verse, theirs\nChorus\n\n");
+    });
   });
 
   it("calls the latest onChange after a rerender", () => {

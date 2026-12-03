@@ -5,6 +5,7 @@ import { Annotation, Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderText } from "@codemirror/view";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { getLineChanges, mergeLines } from "@/utils/lineMerge";
 import { TrackRef } from "@/utils/trackNotes";
 import {
   livePreview,
@@ -64,18 +65,37 @@ function getTimestampOptions(
 const fromProps = Annotation.define<boolean>();
 
 /**
- * Replaces the editor's text with `value`, unless the user is typing in it
- * or it already shows it. Not reported through onChange.
+ * Shows `value` in the editor. Without focus, replaces the text. Not
+ * reported through onChange.
+ *
+ * With focus, the user may be typing, so it changes only the lines that
+ * changed from `previous` (the value before) to `value`, such as someone
+ * else's edits merged in by a save. Where the user changed the same lines,
+ * it keeps their text. Then a value that only tidies what the user typed,
+ * such as a note with its blank lines trimmed, changes nothing.
  */
-function syncWithValue(view: EditorView, value: string) {
-  // The editor was removed, or the user is typing, or it already shows it
-  if (!view.dom.isConnected || view.hasFocus || view.state.doc.toString() === value) {
+function syncWithValue(view: EditorView, value: string, previous?: string) {
+  const text = view.state.doc.toString();
+  // The editor was removed, or it already shows the value
+  if (!view.dom.isConnected || text === value) return;
+
+  if (!view.hasFocus) {
+    view.dispatch({
+      annotations: fromProps.of(true),
+      changes: { from: 0, insert: value, to: view.state.doc.length },
+    });
     return;
   }
 
+  if (previous === undefined) return;
+  const merged = mergeLines(previous, text, value);
+  if (merged === text) return;
+
   view.dispatch({
-    annotations: fromProps.of(true),
-    changes: { from: 0, insert: value, to: view.state.doc.length },
+    // Reports a result that keeps some of the user's text, so the notes
+    // have what the editor shows
+    annotations: fromProps.of(merged === value),
+    changes: getLineChanges(text, merged),
   });
 }
 
@@ -200,8 +220,14 @@ export function NoteEditor({
     };
   }, [compartments]);
 
+  // The value from the render before, for merging a new value while the user
+  // types
+  const previousValueRef = useRef(value);
+
   useEffect(() => {
-    if (viewRef.current) syncWithValue(viewRef.current, value);
+    const previous = previousValueRef.current;
+    previousValueRef.current = value;
+    if (viewRef.current) syncWithValue(viewRef.current, value, previous);
   }, [value]);
 
   useEffect(() => {

@@ -15,7 +15,13 @@ import {
   startAtAtom,
 } from "@/state/audio";
 import { isAuthenticatedAtom } from "@/state/dropbox";
-import { notesSettingsAtom, notesStateAtom, NotesState } from "@/state/notes";
+import {
+  notesSettingsAtom,
+  notesStateAtom,
+  NotesState,
+  saveNotesAtom,
+  trackNotesAtom,
+} from "@/state/notes";
 import { playlistsAtom } from "@/state/playlists";
 import { Playlist, PlaylistTrack } from "@/utils/types";
 
@@ -432,6 +438,71 @@ describe("NotesPanel", () => {
       expect(saved).toContain("Louder. Needs more **bass**.");
       expect(saved).toContain("Kept, they said");
       expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    describe("when a save merges while the user types", () => {
+      // The next save conflicts, and the file in Dropbox is `theirs`
+      function conflictWith(theirs: string) {
+        vi.mocked(saveNotes)
+          .mockRejectedValueOnce(
+            new DropboxResponseError(409, {}, { error_summary: "path/conflict/file/.." })
+          )
+          .mockResolvedValueOnce({ id: "id:notes", path: "/Band/Demos.md", rev: "r3" });
+        vi.mocked(downloadNotes).mockResolvedValue({
+          id: "id:notes",
+          path: "/Band/Demos.md",
+          rev: "r2",
+          text: theirs,
+        });
+      }
+
+      it("shows someone else's change in the Playlist tab and keeps it", async () => {
+        const store = makeStore();
+        conflictWith(NOTES.replace("Kept", "Kept, they said"));
+        renderPanel(store);
+        const view = getView("Notes for Demos");
+        act(() => view.focus());
+        const at = view.state.doc.toString().indexOf("Needs more");
+        act(() => {
+          view.dispatch({ changes: { from: at, insert: "Louder. " }, userEvent: "input.type" });
+        });
+
+        // Saves while the editor has focus
+        await act(() => store.set(saveNotesAtom, DEMOS.meta.id));
+        typeAtStart(view, "Hi. ");
+
+        expect(view.hasFocus).toBe(true);
+        const { text } = store.get(notesStateAtom(DEMOS.meta.id));
+        expect(view.state.doc.toString()).toBe(text);
+        expect(text).toContain("Louder. Needs more **bass**.");
+        expect(text).toContain("Kept, they said");
+      });
+
+      it("shows their note in the Track tab when both changed it", async () => {
+        const store = makeStore();
+        conflictWith(NOTES.replace("Needs more **bass**.", "Needs more drums."));
+        store.set(playingPlaylistIdAtom, DEMOS.meta.id);
+        store.set(playingTrackIdAtom, intro.id);
+        store.set(notesSettingsAtom, { panelTab: "track" });
+        renderPanel(store);
+        const view = getView("Note for Intro");
+        act(() => view.focus());
+        typeAtStart(view, "Louder. ");
+
+        await act(() => store.set(saveNotesAtom, DEMOS.meta.id));
+
+        // Their note, with the user's text in the conflict message
+        expect(view.state.doc.toString()).toBe("Needs more drums.");
+        expect(screen.getByRole("alert").textContent).toContain(
+          "Louder. Needs more **bass**."
+        );
+
+        typeAtStart(view, "Also ");
+
+        expect(store.get(trackNotesAtom(DEMOS.meta.id)).get(intro.id)?.note).toBe(
+          "Also Needs more drums."
+        );
+      });
     });
 
     it("warns before the page closes with unsaved notes", () => {
