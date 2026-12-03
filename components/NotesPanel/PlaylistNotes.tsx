@@ -10,7 +10,7 @@ import { playlistAtom } from "@/state/playlists";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo } from "react";
 import { NotesStatus } from "./NotesStatus";
-import { SaveStatus } from "./SaveStatus";
+import { SaveMessages, SavingSpinner } from "./SaveStatus";
 import styles from "./notesPanel.module.css";
 
 type PlaylistNotesProps = {
@@ -39,10 +39,13 @@ export function PlaylistNotes({ playlistId }: PlaylistNotesProps) {
 
   return (
     <div className={styles.tabContent}>
-      <div className={styles.path} title={path}>
-        {path}
+      <div className={styles.controlRow}>
+        <div className={styles.path} title={path}>
+          {path}
+        </div>
+        <SavingSpinner playlistId={playlistId} />
       </div>
-      <SaveStatus playlistId={playlistId} />
+      <SaveMessages playlistId={playlistId} />
       <NotesStatus state={state}>
         <NoteEditor
           ariaLabel={`Notes for ${playlist?.data.title ?? "the playlist"}`}

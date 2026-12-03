@@ -14,7 +14,7 @@ import { NotesTrackMode } from "@/utils/types";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect } from "react";
 import { NotesStatus } from "./NotesStatus";
-import { SaveStatus } from "./SaveStatus";
+import { SaveMessages, SavingSpinner } from "./SaveStatus";
 import styles from "./notesPanel.module.css";
 
 const TRACK_MODES: { label: string; value: NotesTrackMode }[] = [
@@ -57,13 +57,16 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
 
   return (
     <>
-      <SegmentedControl
-        ariaLabel="Show for the playing track"
-        onChange={(value) => setSettings({ trackMode: value })}
-        options={TRACK_MODES}
-        value={trackMode}
-      />
-      <SaveStatus playlistId={playingPlaylistId} />
+      <div className={styles.controlRow}>
+        <SegmentedControl
+          ariaLabel="Show for the playing track"
+          onChange={(value) => setSettings({ trackMode: value })}
+          options={TRACK_MODES}
+          value={trackMode}
+        />
+        <SavingSpinner playlistId={playingPlaylistId} />
+      </div>
+      <SaveMessages playlistId={playingPlaylistId} />
       <NotesStatus state={state}>
         <NoteEditor
           ariaLabel={`${isLyrics ? "Lyrics" : "Note"} for ${trackName}`}

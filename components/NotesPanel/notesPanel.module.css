@@ -141,13 +141,47 @@
 
 /* Saving and its errors */
 
-/* Keeps its height when empty, so the editor does not move as saves start
-   and end */
-.saving {
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  min-height: 16px;
-  text-align: right;
+/* A control (or the file path) with the saving spinner at its right end */
+.controlRow {
+  align-items: center;
+  display: flex;
+  gap: var(--space-medium);
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.savingStatus {
+  display: flex;
+  flex: none;
+}
+
+.spinner {
+  animation: spin 800ms linear infinite;
+  border: 2px solid var(--disabled);
+  border-radius: 50%;
+  border-top-color: var(--muted);
+  height: 14px;
+  width: 14px;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 2400ms;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Read by screen readers, not shown */
+.visuallyHidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .saveError,
@@ -205,4 +239,85 @@
 .textButton:hover {
   color: var(--highlight-light);
   text-decoration: underline;
+}
+
+/* The full-screen player on phones */
+
+/* The Notes and Lyrics buttons under the playback buttons */
+.playerNotesButtons {
+  border-top: 1px solid var(--bg-highlight);
+  display: grid;
+  gap: var(--space-medium);
+  grid-template-columns: 1fr 1fr;
+  padding-top: var(--space-large);
+}
+
+/* The notes view: covers the screen, on top of the player */
+.notesView {
+  background-color: var(--background);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  inset: 0;
+  position: fixed;
+  z-index: 3;
+}
+
+/* Takes focus when it opens, without a ring around the whole screen */
+.notesView:focus {
+  outline: none;
+}
+
+/* A plain white X */
+.notesViewClose {
+  color: var(--white);
+  display: flex;
+}
+
+/*
+ * Lines up with the full-screen player's header: the same 20px padding, the
+ * icon in a 30px column on the left, and the title centered
+ */
+.notesViewBar {
+  /* The X and the first line at the top, at the same height as the player's
+     button and title */
+  align-items: start;
+  border-bottom: 1px solid var(--bg-highlight);
+  display: grid;
+  gap: var(--space-medium);
+  grid-template-columns: 30px 1fr 30px;
+  padding: var(--space-large) var(--space-large) var(--space-medium);
+}
+
+.notesViewTitle {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+}
+
+/* The same size as the playlist name in the player's header */
+.notesViewTrack {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  /* As tall as the X, so the two line up */
+  line-height: 30px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notesViewPlaylist {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notesViewBody {
+  align-content: start;
+  display: grid;
+  gap: var(--space-medium);
+  overflow-y: auto;
+  padding: var(--space-large);
 }

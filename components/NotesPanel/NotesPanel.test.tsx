@@ -193,7 +193,7 @@ describe("NotesPanel", () => {
       showTrackTab(store);
 
       expect(screen.getByRole("heading", { name: "Intro" })).toBeTruthy();
-      expect(screen.getByText("Playing from Demos")).toBeTruthy();
+      expect(screen.getByText("Demos")).toBeTruthy();
       expect(editorText("Note for Intro")).toBe("Needs more bass.");
       // The bottom bar has the playback buttons
       expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
@@ -231,7 +231,7 @@ describe("NotesPanel", () => {
       store.set(playingTrackIdAtom, other.id);
       showTrackTab(store);
 
-      expect(screen.getByText("Playing from Other")).toBeTruthy();
+      expect(screen.getByText("Other")).toBeTruthy();
       expect(editorText("Note for Elsewhere")).toBe("From the other playlist");
     });
 
@@ -297,12 +297,18 @@ describe("NotesPanel", () => {
   });
 
   describe("saving", () => {
-    it("shows that a save is running", () => {
+    it("shows a spinner, read as Saving, while a save runs", () => {
       const store = makeStore();
       store.set(notesStateAtom(DEMOS.meta.id), { ...readyState(NOTES), isSaving: true });
       renderPanel(store);
 
-      expect(screen.getByText("Saving…")).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toBe("Saving…");
+    });
+
+    it("shows no spinner when no save runs", () => {
+      renderPanel(makeStore());
+
+      expect(screen.getByRole("status").textContent).toBe("");
     });
 
     it("offers to try again after a save failed", async () => {

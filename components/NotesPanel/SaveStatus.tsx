@@ -12,11 +12,31 @@ type SaveStatusProps = {
 };
 
 /**
- * "Saving…" while a save runs, a message with "Try again" when a save
- * failed, and the user's text when it could not be merged with someone
- * else's changes
+ * A small grey spinner while a save runs, read as "Saving…" by screen
+ * readers. Meant for the end of a row that is there anyway, so it takes no
+ * room of its own.
  */
-export function SaveStatus({ playlistId }: SaveStatusProps) {
+export function SavingSpinner({ playlistId }: SaveStatusProps) {
+  const { isSaving } = useAtomValue(notesStateAtom(playlistId));
+
+  // The live region stays in the page, so screen readers hear each change
+  return (
+    <span aria-live="polite" className={styles.savingStatus} role="status">
+      {isSaving && (
+        <>
+          <span aria-hidden="true" className={styles.spinner} />
+          <span className={styles.visuallyHidden}>Saving…</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
+ * A message with "Try again" when a save failed, and the user's text when it
+ * could not be merged with someone else's changes. Nothing otherwise.
+ */
+export function SaveMessages({ playlistId }: SaveStatusProps) {
   const state = useAtomValue(notesStateAtom(playlistId));
   const tracks = useAtomValue(playlistAtom(playlistId))?.data.tracks ?? [];
   const save = useSetAtom(saveNotesAtom);
@@ -39,9 +59,6 @@ export function SaveStatus({ playlistId }: SaveStatusProps) {
           </button>
         </div>
       )}
-      <p aria-live="polite" className={styles.saving}>
-        {state.isSaving ? "Saving…" : ""}
-      </p>
     </>
   );
 }

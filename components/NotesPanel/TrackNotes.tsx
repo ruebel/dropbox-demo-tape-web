@@ -21,9 +21,7 @@ export function TrackNotes() {
     <div className={styles.tabContent}>
       <div>
         <h2 className={styles.trackName}>{removeExtension(track.name)}</h2>
-        <div className={styles.playingFrom}>
-          Playing from {playlist.data.title}
-        </div>
+        <div className={styles.playingFrom}>{playlist.data.title}</div>
       </div>
       <TrackNotesEditor mode={editorMode} />
     </div>
