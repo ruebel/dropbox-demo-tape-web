@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   cleanTrackText,
   getTrackHeading,
+  hasTrackText,
   matchTrackSections,
   newNotesFile,
   parseNotes,
@@ -216,6 +217,24 @@ describe("matchTrackSections", () => {
     const doc = parseNotes("# Intro\nA note\n");
 
     expect(matchTrackSections(doc, tracks).size).toBe(0);
+  });
+});
+
+describe("hasTrackText", () => {
+  it("is true for a track with a note", () => {
+    expect(hasTrackText({ lyrics: "", note: "A note" })).toBe(true);
+  });
+
+  it("is true for a track with only lyrics", () => {
+    expect(hasTrackText({ lyrics: "La la", note: "" })).toBe(true);
+  });
+
+  it("is false for a section with neither", () => {
+    expect(hasTrackText({ lyrics: "", note: "" })).toBe(false);
+  });
+
+  it("is false for a track without a section", () => {
+    expect(hasTrackText(undefined)).toBe(false);
   });
 });
 

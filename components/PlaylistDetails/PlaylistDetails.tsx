@@ -10,11 +10,12 @@ import { Track } from "@/components/Track/Track";
 import { useAudio } from "@/hooks/useAudio";
 import { useDeletePlaylist } from "@/hooks/useDeletePlaylist";
 import { useFolderSync } from "@/hooks/useFolderSync";
-import { notesSettingsAtom } from "@/state/notes";
+import { notesSettingsAtom, trackNotesAtom } from "@/state/notes";
 import { playlistAtom } from "@/state/playlists";
 import { HOME } from "@/utils/constants";
 import { getPathWithoutFileName } from "@/utils/file";
 import { Playlist } from "@/utils/types";
+import { hasTrackText } from "@/utils/trackNotes";
 import { editPlaylistUrl } from "@/utils/url";
 import { useAtom, useAtomValue } from "jotai";
 import dynamic from "next/dynamic";
@@ -42,6 +43,8 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
   const { errorMessage, isSyncing } = useFolderSync(id);
   const [{ isPanelOpen: isNotesOpen }, setNotesSettings] =
     useAtom(notesSettingsAtom);
+  // The notes panel loads the notes, even while it is closed
+  const trackNotes = useAtomValue(trackNotesAtom(id));
   const { push } = useRouter();
 
   if (!playlist) return null;
@@ -116,6 +119,7 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
               !isFolderPlaylist && track.errorCode === "not_found";
             const row = (
               <Track
+                hasNotes={hasTrackText(trackNotes.get(track.id))}
                 index={index + 1}
                 onClick={handleTrackClick}
                 showErrorTooltip={!isMissing}

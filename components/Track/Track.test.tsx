@@ -167,4 +167,24 @@ describe("Track", () => {
     expect(screen.getByRole("button").textContent).not.toContain("Demos");
     expect(document.querySelector("[class*=folder]")).toBeNull();
   });
+
+  it("marks a track that has notes, for screen readers too", () => {
+    render(
+      <Provider store={createStore()}>
+        <Track hasNotes={true} index={1} onClick={() => {}} track={makeTrack()} />
+      </Provider>
+    );
+
+    const button = screen.getByRole("button");
+    expect(button.textContent).toContain("Song, has notes");
+    expect(
+      button.querySelector("[class*=notesIcon] svg")?.getAttribute("aria-hidden")
+    ).toBe("true");
+  });
+
+  it("does not mark a track without notes", () => {
+    renderTrack(makeTrack());
+
+    expect(screen.getByRole("button").textContent).not.toContain("has notes");
+  });
 });

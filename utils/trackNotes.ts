@@ -269,6 +269,14 @@ export function readTrackNotes(text: string, tracks: TrackRef[]) {
 }
 
 /**
+ * Whether a track has a note or lyrics. A section with neither does not
+ * count.
+ */
+export function hasTrackText(text: TrackText | undefined) {
+  return !!(text?.note || text?.lyrics);
+}
+
+/**
  * Prepares text the user typed for a section. Removes blank lines at the
  * start and end. Changes "#" and "##" headings into "###", so the text
  * cannot start a new section. In a note, renames a "### Lyrics" line, so the

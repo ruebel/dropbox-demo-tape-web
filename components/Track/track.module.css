@@ -100,10 +100,35 @@
   min-width: 0;
 }
 
+/* The name, and the notes icon right after it */
+.nameRow {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
 .trackName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Keeps its size when a long name is cut short */
+.notesIcon {
+  color: var(--muted);
+  display: flex;
+  flex: none;
+}
+
+/* Read by screen readers, not shown */
+.visuallyHidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .folder {

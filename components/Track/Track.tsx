@@ -2,6 +2,7 @@ import { PlaylistTrack } from "@/utils/types";
 
 import { ErrorIcon } from "@/components/icons/ErrorIcon";
 import { HeadsetIcon } from "@/components/icons/HeadsetIcon";
+import { NotesIcon } from "@/components/icons/NotesIcon";
 import { PauseIcon } from "@/components/icons/PauseIcon";
 import { PlayIcon } from "@/components/icons/PlayIcon";
 import { Tooltip } from "@/components/Tooltip/Tooltip";
@@ -22,6 +23,8 @@ import styles from "./track.module.css";
 type TrackProps = {
   // The folder the track's file is in, shown under the title
   folder?: string;
+  // Shows a notes icon after the name when the track has a note or lyrics
+  hasNotes?: boolean;
   index: number;
   onClick: (id: string) => void;
   // False when the error message is already shown next to the track
@@ -31,6 +34,7 @@ type TrackProps = {
 
 export function Track({
   folder,
+  hasNotes = false,
   index,
   onClick,
   showErrorTooltip = true,
@@ -82,7 +86,15 @@ export function Track({
         )}
       </span>
       <span className={styles.title}>
-        <span className={styles.trackName}>{removeExtension(track.name)}</span>
+        <span className={styles.nameRow}>
+          <span className={styles.trackName}>{removeExtension(track.name)}</span>
+          {hasNotes && (
+            <span className={styles.notesIcon}>
+              <NotesIcon size={16} />
+              <span className={styles.visuallyHidden}>, has notes</span>
+            </span>
+          )}
+        </span>
         {folder && (
           <span className={styles.folder}>
             {/* Keeps the path left to right inside the right-to-left box */}
