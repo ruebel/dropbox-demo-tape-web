@@ -39,6 +39,8 @@ type TrackProps = {
   hasNote?: boolean;
   index: number;
   onClick: (id: string) => void;
+  // Called instead of onClick for a click on the notes icon
+  onNotesClick?: (id: string) => void;
   // False when the error message is already shown next to the track
   showErrorTooltip?: boolean;
   track: PlaylistTrack;
@@ -50,6 +52,7 @@ export function Track({
   hasNote = false,
   index,
   onClick,
+  onNotesClick,
   showErrorTooltip = true,
   track,
 }: TrackProps) {
@@ -104,7 +107,17 @@ export function Track({
         <span className={styles.nameRow}>
           <span className={styles.trackName}>{removeExtension(track.name)}</span>
           {notesKind && (
-            <span className={styles.notesIcon}>
+            <span
+              className={styles.notesIcon}
+              onClick={
+                onNotesClick &&
+                ((event) => {
+                  // The row's own click would run too
+                  event.stopPropagation();
+                  onNotesClick(track.id);
+                })
+              }
+            >
               <NotesIcon size={16} />
               <span className={styles.visuallyHidden}>, has {notesKind}</span>
               {/* Shown on hover. Screen readers get the text above. */}

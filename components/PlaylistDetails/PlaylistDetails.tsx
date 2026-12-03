@@ -66,6 +66,14 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
     }
   }
 
+  // A click on a track's notes icon plays the track like a click on its
+  // row, without pausing it when it already plays, and shows its notes
+  function handleNotesClick(id: string) {
+    setNotesSettings({ isPanelOpen: true, panelTab: "track" });
+    if (audioState === "playing" && id === track?.id) return;
+    handleTrackClick(id);
+  }
+
   return (
     <div className={styles.layout}>
       <div className={styles.content}>
@@ -122,6 +130,7 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
                 hasNote={!!trackNotes.get(track.id)?.note}
                 index={index + 1}
                 onClick={handleTrackClick}
+                onNotesClick={handleNotesClick}
                 showErrorTooltip={!isMissing}
                 folder={getPathWithoutFileName(track.path)}
                 track={track}

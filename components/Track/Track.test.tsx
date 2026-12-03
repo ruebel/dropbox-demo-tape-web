@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Track } from "@/components/Track/Track";
 import {
@@ -195,6 +195,48 @@ describe("Track", () => {
     expect(icon?.querySelector("[role=tooltip]")?.parentElement?.getAttribute("aria-hidden")).toBe(
       "true"
     );
+  });
+
+  it("calls onNotesClick, not onClick, for a click on the notes icon", () => {
+    const onClick = vi.fn();
+    const onNotesClick = vi.fn();
+    render(
+      <Provider store={createStore()}>
+        <Track
+          hasNote={true}
+          index={1}
+          onClick={onClick}
+          onNotesClick={onNotesClick}
+          track={makeTrack()}
+        />
+      </Provider>
+    );
+    const button = screen.getByRole("button");
+
+    fireEvent.click(button.querySelector("[class*=notesIcon]") as HTMLElement);
+
+    expect(onNotesClick).toHaveBeenCalledWith("track-1");
+    expect(onClick).not.toHaveBeenCalled();
+
+    fireEvent.click(button);
+
+    expect(onClick).toHaveBeenCalledWith("track-1");
+    expect(onNotesClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onClick for a click on the notes icon without onNotesClick", () => {
+    const onClick = vi.fn();
+    render(
+      <Provider store={createStore()}>
+        <Track hasNote={true} index={1} onClick={onClick} track={makeTrack()} />
+      </Provider>
+    );
+
+    fireEvent.click(
+      screen.getByRole("button").querySelector("[class*=notesIcon]") as HTMLElement
+    );
+
+    expect(onClick).toHaveBeenCalledWith("track-1");
   });
 
   it("does not mark a track without notes", () => {
