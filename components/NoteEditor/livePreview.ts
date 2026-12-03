@@ -9,7 +9,8 @@ import {
   WidgetType,
 } from "@codemirror/view";
 
-import { getTrackIdFromLine } from "@/utils/trackNotes";
+import { findTimestamps } from "@/utils/timestamps";
+import { getTrackIdFromLine, getTrackSections, TrackRef } from "@/utils/trackNotes";
 
 /*
  * Live preview, like Obsidian's: markdown marks ("**", "## ", "[](url)") are
@@ -29,6 +30,86 @@ export const trackIdsFacet = Facet.define<
 >({
   combine: (values) => (values.length ? values[values.length - 1] : null),
 });
+
+export type TimestampOptions = {
+  // Called for a click on a timestamp, with its time, and with `tracks`, the
+  // track whose section it is in
+  onClick: (ms: number, trackId: string | null) => void;
+  // Only timestamps in these tracks' sections can be clicked. Null makes
+  // every timestamp clickable.
+  tracks: TrackRef[] | null;
+};
+
+/**
+ * Makes timestamps such as "1:20" clickable in preview. Null leaves them as
+ * text.
+ */
+export const timestampsFacet = Facet.define<
+  TimestampOptions | null,
+  TimestampOptions | null
+>({
+  combine: (values) => (values.length ? values[values.length - 1] : null),
+});
+
+// Syntax nodes whose text is not prose, so a time in them is not a timestamp
+const NOT_PROSE = new Set([
+  "CodeBlock",
+  "CommentBlock",
+  "FencedCode",
+  "HTMLBlock",
+  "InlineCode",
+  "URL",
+]);
+
+function isInProse(state: EditorState, pos: number) {
+  let node = syntaxTree(state).resolveInner(pos, 1);
+  while (!NOT_PROSE.has(node.name)) {
+    if (!node.parent) return true;
+    node = node.parent;
+  }
+  return false;
+}
+
+/**
+ * Marks the clickable timestamps on the lines in `from` to `to`, except on
+ * `activeLines`
+ */
+function addTimestamps(
+  state: EditorState,
+  decorations: Range<Decoration>[],
+  { from, to }: { from: number; to: number },
+  activeLines: ReadonlySet<number>
+) {
+  const options = state.facet(timestampsFacet);
+  if (!options) return;
+
+  const { doc } = state;
+  const sections = options.tracks && getTrackSections(doc.toString(), options.tracks);
+
+  for (let pos = from; pos <= to; ) {
+    const line = doc.lineAt(pos);
+    pos = line.to + 1;
+    if (activeLines.has(line.number)) continue;
+
+    for (const timestamp of findTimestamps(line.text)) {
+      const start = line.from + timestamp.from;
+      if (!isInProse(state, start)) continue;
+
+      const section = sections?.find((s) => s.from <= start && start < s.to);
+      if (sections && !section) continue;
+
+      decorations.push(
+        Decoration.mark({
+          attributes: {
+            "data-ms": String(timestamp.ms),
+            ...(section && { "data-track-id": section.trackId }),
+          },
+          class: "cm-lp-time",
+        }).range(start, line.from + timestamp.to)
+      );
+    }
+  }
+}
 
 class BulletWidget extends WidgetType {
   eq() {
@@ -135,6 +216,7 @@ export function buildPreviewDecorations(
       if (isLabelLine(line.text)) addLineClass(line.from, "cm-lp-label");
       pos = line.to + 1;
     }
+    addTimestamps(state, decorations, { from, to }, activeLines);
 
     syntaxTree(state).iterate({
       from,
@@ -277,7 +359,8 @@ const livePreviewPlugin = ViewPlugin.fromClass(
         update.viewportChanged ||
         update.focusChanged ||
         syntaxTree(update.startState) !== syntaxTree(update.state) ||
-        update.startState.facet(trackIdsFacet) !== update.state.facet(trackIdsFacet)
+        update.startState.facet(trackIdsFacet) !== update.state.facet(trackIdsFacet) ||
+        update.startState.facet(timestampsFacet) !== update.state.facet(timestampsFacet)
       ) {
         this.decorations = this.build(update.view);
       }
@@ -313,4 +396,23 @@ const checkboxClicks = EditorView.domEventHandlers({
   },
 });
 
-export const livePreview = [livePreviewPlugin, checkboxClicks];
+/**
+ * Calls the timestamp options' onClick for a click on a timestamp. The
+ * editor does not take focus, so the note stays in preview.
+ */
+const timestampClicks = EditorView.domEventHandlers({
+  mousedown(event, view) {
+    const options = view.state.facet(timestampsFacet);
+    const target = (event.target as HTMLElement).closest?.(".cm-lp-time");
+    if (!options || !target || event.button !== 0) return false;
+
+    event.preventDefault();
+    options.onClick(
+      Number(target.getAttribute("data-ms")),
+      target.getAttribute("data-track-id")
+    );
+    return true;
+  },
+});
+
+export const livePreview = [livePreviewPlugin, checkboxClicks, timestampClicks];

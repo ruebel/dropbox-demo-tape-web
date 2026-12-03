@@ -72,6 +72,8 @@ const editorTheme = EditorView.theme(
       top: "2px",
     },
     ".cm-lp-done": { color: "var(--muted)", textDecoration: "line-through" },
+    ".cm-lp-time": { color: "var(--highlight)", cursor: "pointer" },
+    ".cm-lp-time:hover": { textDecoration: "underline" },
     ".cm-lp-label": {
       color: "var(--muted)",
       fontSize: "0.8em",

@@ -169,7 +169,7 @@ describe("NoteEditor", () => {
     const { container } = render(
       <NoteEditor
         ariaLabel="Notes file"
-        trackIds={new Set(["id:other"])}
+        tracks={[{ id: "id:other", name: "Other.mp3" }]}
         value={"## Old Take\n<!-- track: id:gone -->\nKept"}
       />
     );
@@ -177,5 +177,74 @@ describe("NoteEditor", () => {
     expect(container.querySelector(".cm-lp-trackLabel")?.textContent).toBe(
       "Not in this playlist"
     );
+  });
+
+  describe("timestamps", () => {
+    function clickTimestamp(container: HTMLElement, text: string) {
+      const timestamp = [...container.querySelectorAll(".cm-lp-time")].find(
+        (element) => element.textContent === text
+      ) as HTMLElement;
+      act(() => {
+        timestamp.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      });
+    }
+
+    it("reports the time of a clicked timestamp", () => {
+      const onTimestampClick = vi.fn();
+      const { container } = render(
+        <NoteEditor
+          ariaLabel="Note"
+          onTimestampClick={onTimestampClick}
+          value="The vocal comes in late at 1:20"
+        />
+      );
+
+      clickTimestamp(container, "1:20");
+
+      expect(onTimestampClick).toHaveBeenCalledWith(80_000, null);
+      expect(getView(container).hasFocus).toBe(false);
+    });
+
+    it("reports the track whose section has the timestamp", () => {
+      const onTimestampClick = vi.fn();
+      const { container } = render(
+        <NoteEditor
+          ariaLabel="Notes file"
+          onTimestampClick={onTimestampClick}
+          tracks={[{ id: "id:intro", name: "Intro.mp3" }]}
+          value={"## Intro\n<!-- track: id:intro -->\nThe click at 0:04"}
+        />
+      );
+
+      clickTimestamp(container, "0:04");
+
+      expect(onTimestampClick).toHaveBeenCalledWith(4_000, "id:intro");
+    });
+
+    it("calls the latest onTimestampClick after a rerender", () => {
+      const first = vi.fn();
+      const second = vi.fn();
+      const { container, rerender } = render(
+        <NoteEditor ariaLabel="Note" onTimestampClick={first} value="At 1:20" />
+      );
+      rerender(<NoteEditor ariaLabel="Note" onTimestampClick={second} value="At 1:20" />);
+
+      clickTimestamp(container, "1:20");
+
+      expect(first).not.toHaveBeenCalled();
+      expect(second).toHaveBeenCalledWith(80_000, null);
+    });
+
+    it("leaves timestamps as text without onTimestampClick or in source mode", () => {
+      const { container, rerender } = render(
+        <NoteEditor ariaLabel="Note" value="At 1:20" />
+      );
+      expect(container.querySelector(".cm-lp-time")).toBeNull();
+
+      rerender(
+        <NoteEditor ariaLabel="Note" mode="source" onTimestampClick={vi.fn()} value="At 1:20" />
+      );
+      expect(container.querySelector(".cm-lp-time")).toBeNull();
+    });
   });
 });

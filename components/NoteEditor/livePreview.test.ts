@@ -6,6 +6,8 @@ import {
   buildPreviewDecorations,
   CheckboxWidget,
   NOT_IN_PLAYLIST,
+  TimestampOptions,
+  timestampsFacet,
   trackIdsFacet,
 } from "@/components/NoteEditor/livePreview";
 import { markdownLanguage } from "@/components/NoteEditor/markdown";
@@ -13,6 +15,7 @@ import { markdownLanguage } from "@/components/NoteEditor/markdown";
 type Options = {
   // Line numbers with the cursor
   active?: number[];
+  timestamps?: TimestampOptions;
   trackIds?: string[];
 };
 
@@ -23,12 +26,16 @@ type Options = {
  * - "mark cm-lp-done: Done" for a class on text
  * - "widget CheckboxWidget [x] " for text shown as a widget
  */
-function describeDecorations(text: string, { active = [], trackIds }: Options = {}) {
+function describeDecorations(
+  text: string,
+  { active = [], timestamps, trackIds }: Options = {}
+) {
   const state = EditorState.create({
     doc: text,
     extensions: [
       markdownLanguage,
       trackIdsFacet.of(trackIds ? new Set(trackIds) : null),
+      timestampsFacet.of(timestamps ?? null),
     ],
   });
   ensureSyntaxTree(state, state.doc.length, 5000);
@@ -46,6 +53,9 @@ function describeDecorations(text: string, { active = [], trackIds }: Options = 
       result.push(`widget ${spec.widget.constructor.name} ${slice}`);
     } else if (from === to) {
       result.push(`line ${state.doc.lineAt(from).number} ${spec.class}`);
+    } else if (spec.class === "cm-lp-time") {
+      const { "data-ms": ms, "data-track-id": trackId } = spec.attributes;
+      result.push(`time ${slice} ${ms}${trackId ? ` ${trackId}` : ""}`);
     } else if (spec.class) {
       result.push(`mark ${spec.class}: ${slice}`);
     } else {
@@ -182,6 +192,68 @@ describe("buildPreviewDecorations", () => {
 
     it("leaves other comments as they are", () => {
       expect(describeDecorations("<!-- a comment -->")).toEqual([]);
+    });
+  });
+
+  describe("timestamps", () => {
+    const anyTrack: TimestampOptions = { onClick: () => {}, tracks: null };
+    const times = (text: string, options: Options = {}) =>
+      describeDecorations(text, { timestamps: anyTrack, ...options }).filter((d) =>
+        d.startsWith("time ")
+      );
+
+    it("marks each timestamp with its time", () => {
+      expect(times("From 0:30 to **1:02:03**")).toEqual([
+        "time 0:30 30000",
+        "time 1:02:03 3723000",
+      ]);
+    });
+
+    it("leaves timestamps as text without timestamp options", () => {
+      expect(describeDecorations("At 1:20")).toEqual([]);
+    });
+
+    it("leaves timestamps on a line with the cursor as text", () => {
+      expect(times("At 1:20\nAt 2:30", { active: [1] })).toEqual(["time 2:30 150000"]);
+    });
+
+    it("leaves times in code, links and comments as text", () => {
+      const text = [
+        "`1:20`",
+        "```",
+        "2:30",
+        "```",
+        "[3:40](https://example.com/4:50)",
+        "<!-- 5:00 -->",
+      ].join("\n");
+
+      expect(times(text)).toEqual(["time 3:40 220000"]);
+    });
+
+    describe("with tracks", () => {
+      const text = [
+        "# Demos",
+        "Before any track at 0:10",
+        "## Intro",
+        "<!-- track: id:intro -->",
+        "The click at 0:04",
+        "## Old Take",
+        "<!-- track: id:gone -->",
+        "Gone at 0:20",
+        "## Bridge",
+        "Matched by name at 1:30",
+      ].join("\n");
+      const tracks = [
+        { id: "id:intro", name: "Intro.mp3" },
+        { id: "id:bridge", name: "Bridge.mp3" },
+      ];
+
+      it("marks only timestamps in the tracks' sections, with their track", () => {
+        expect(times(text, { timestamps: { onClick: () => {}, tracks } })).toEqual([
+          "time 0:04 4000 id:intro",
+          "time 1:30 90000 id:bridge",
+        ]);
+      });
     });
   });
 });

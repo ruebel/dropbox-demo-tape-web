@@ -8,7 +8,7 @@ import {
 } from "@/state/notes";
 import { playlistAtom } from "@/state/playlists";
 import { useAtomValue, useSetAtom } from "jotai";
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { NotesStatus } from "./NotesStatus";
 import { SaveMessages, SavingSpinner } from "./SaveStatus";
 import styles from "./notesPanel.module.css";
@@ -28,11 +28,6 @@ export function PlaylistNotes({ playlistId }: PlaylistNotesProps) {
   const { editorMode } = useAtomValue(notesSettingsAtom);
   const editText = useSetAtom(editNotesTextAtom);
   const save = useSetAtom(saveNotesAtom);
-  const tracks = playlist?.data.tracks;
-  const trackIds = useMemo(
-    () => new Set(tracks?.map((track) => track.id)),
-    [tracks]
-  );
 
   // Saves edits that are left when the tab closes without a blur
   useEffect(() => () => void save(playlistId), [playlistId, save]);
@@ -53,7 +48,7 @@ export function PlaylistNotes({ playlistId }: PlaylistNotesProps) {
           onBlur={() => save(playlistId)}
           onChange={(text) => editText({ playlistId, text })}
           placeholder="Add notes for this playlist…"
-          trackIds={trackIds}
+          tracks={playlist?.data.tracks}
           value={state.text}
         />
       </NotesStatus>

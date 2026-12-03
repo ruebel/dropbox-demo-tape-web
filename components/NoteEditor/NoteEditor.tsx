@@ -3,9 +3,15 @@
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { Annotation, Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderText } from "@codemirror/view";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { livePreview, trackIdsFacet } from "./livePreview";
+import { TrackRef } from "@/utils/trackNotes";
+import {
+  livePreview,
+  TimestampOptions,
+  timestampsFacet,
+  trackIdsFacet,
+} from "./livePreview";
 import { markdownLanguage } from "./markdown";
 import { noteEditorTheme, sourceMode } from "./theme";
 
@@ -21,14 +27,37 @@ type NoteEditorProps = {
   onBlur?: (text: string) => void;
   onChange?: (text: string) => void;
   onFocus?: () => void;
+  // Makes timestamps such as "1:20" clickable in preview. Gets the time and,
+  // with `tracks`, the track whose section the timestamp is in.
+  onTimestampClick?: (ms: number, trackId: string | null) => void;
   placeholder?: string;
   readOnly?: boolean;
-  // The ids of the playlist's tracks. In preview, a track comment for any
-  // other id gets a "Not in this playlist" label. Without it, every track
-  // comment is hidden.
-  trackIds?: ReadonlySet<string>;
+  // The playlist's tracks, for a text with a section per track. In preview,
+  // a track comment for any other track gets a "Not in this playlist" label,
+  // and only timestamps in these tracks' sections can be clicked. Without
+  // it, every track comment is hidden, and every timestamp can be clicked.
+  tracks?: TrackRef[];
   value: string;
 };
+
+function getTrackIds(tracks: TrackRef[] | undefined) {
+  return tracks ? new Set(tracks.map((track) => track.id)) : null;
+}
+
+/**
+ * The timestamp settings for the editor. The click goes to the latest
+ * onTimestampClick, so a new callback does not change the settings.
+ */
+function getTimestampOptions(
+  propsRef: { current: Pick<NoteEditorProps, "onTimestampClick"> },
+  tracks: TrackRef[] | undefined
+): TimestampOptions | null {
+  if (!propsRef.current.onTimestampClick) return null;
+  return {
+    onClick: (ms, trackId) => propsRef.current.onTimestampClick?.(ms, trackId),
+    tracks: tracks ?? null,
+  };
+}
 
 // Marks a change that came from the `value` prop, so it is not reported back
 // through onChange
@@ -67,9 +96,10 @@ export function NoteEditor({
   onBlur,
   onChange,
   onFocus,
+  onTimestampClick,
   placeholder = "",
   readOnly = false,
-  trackIds,
+  tracks,
   value,
 }: NoteEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -81,8 +111,11 @@ export function NoteEditor({
     mode: new Compartment(),
     placeholder: new Compartment(),
     readOnly: new Compartment(),
+    timestamps: new Compartment(),
     trackIds: new Compartment(),
   }));
+  const trackIds = useMemo(() => getTrackIds(tracks), [tracks]);
+  const hasTimestamps = !!onTimestampClick;
   // The latest props, for the editor's listeners and its first state
   const propsRef = useRef({
     ariaLabel,
@@ -90,9 +123,10 @@ export function NoteEditor({
     onBlur,
     onChange,
     onFocus,
+    onTimestampClick,
     placeholder,
     readOnly,
-    trackIds,
+    tracks,
     value,
   });
 
@@ -103,9 +137,10 @@ export function NoteEditor({
       onBlur,
       onChange,
       onFocus,
+      onTimestampClick,
       placeholder,
       readOnly,
-      trackIds,
+      tracks,
       value,
     };
   });
@@ -128,7 +163,10 @@ export function NoteEditor({
           compartments.ariaLabel.of(
             EditorView.contentAttributes.of({ "aria-label": props.ariaLabel })
           ),
-          compartments.trackIds.of(trackIdsFacet.of(props.trackIds ?? null)),
+          compartments.trackIds.of(trackIdsFacet.of(getTrackIds(props.tracks))),
+          compartments.timestamps.of(
+            timestampsFacet.of(getTimestampOptions(propsRef, props.tracks))
+          ),
           EditorView.updateListener.of((update) => {
             const { onBlur, onChange, onFocus } = propsRef.current;
             const isFromProps = update.transactions.some((tr) =>
@@ -194,9 +232,18 @@ export function NoteEditor({
 
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: compartments.trackIds.reconfigure(trackIdsFacet.of(trackIds ?? null)),
+      effects: compartments.trackIds.reconfigure(trackIdsFacet.of(trackIds)),
     });
   }, [compartments, trackIds]);
+
+  useEffect(() => {
+    // Runs after the first effect, so propsRef has the latest onTimestampClick
+    viewRef.current?.dispatch({
+      effects: compartments.timestamps.reconfigure(
+        timestampsFacet.of(getTimestampOptions(propsRef, tracks))
+      ),
+    });
+  }, [compartments, hasTimestamps, tracks]);
 
   return <div className={className} ref={containerRef} />;
 }
