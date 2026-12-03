@@ -16,7 +16,7 @@
   text-align: left;
   width: 100%;
 
-  @media screen and (max-width: 768px) {
+  @container (max-width: 768px) {
     grid-template-columns: 40px 1fr 45px;
     padding: var(--space-medium);
   }
@@ -119,7 +119,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 
-  @media screen and (max-width: 768px) {
+  @container (max-width: 768px) {
     display: none;
   }
 }
@@ -135,7 +135,7 @@
   line-height: 15px;
   text-align: right;
 
-  @media screen and (max-width: 768px) {
+  @container (max-width: 768px) {
     display: none;
   }
 }
