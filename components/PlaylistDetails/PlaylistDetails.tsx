@@ -34,7 +34,11 @@ type PlaylistDetailsProps = {
 export function PlaylistDetails({ id }: PlaylistDetailsProps) {
   const playlist = useAtomValue(playlistAtom(id));
   const { audioState, onPause, onPlay, track } = useAudio();
-  const { isLoading, onDeletePlaylist } = useDeletePlaylist();
+  const {
+    errorMessage: deleteErrorMessage,
+    isLoading,
+    onDeletePlaylist,
+  } = useDeletePlaylist();
   const { errorMessage, isSyncing } = useFolderSync(id);
   const [{ isPanelOpen: isNotesOpen }, setNotesSettings] =
     useAtom(notesSettingsAtom);
@@ -46,8 +50,8 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
   const isEmpty = playlist.data.tracks.length === 0;
 
   async function handleDelete() {
-    await onDeletePlaylist(playlist as Playlist);
-    push(HOME);
+    // A failed delete stays on the page and shows its error
+    if (await onDeletePlaylist(playlist as Playlist)) push(HOME);
   }
 
   function handleTrackClick(id: string) {
@@ -82,8 +86,13 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
             </ConfirmationButton>
           </div>
         </div>
+        {deleteErrorMessage && (
+          <div className={styles.error} role="alert">
+            {deleteErrorMessage}
+          </div>
+        )}
         {errorMessage && (
-          <div className={styles.syncError} role="alert">
+          <div className={styles.error} role="alert">
             {errorMessage}
           </div>
         )}

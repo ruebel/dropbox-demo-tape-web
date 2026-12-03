@@ -1,5 +1,5 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
-import { Dropbox } from "dropbox";
+import { Dropbox, DropboxResponseError } from "dropbox";
 import { createStore, Provider } from "jotai";
 import { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -80,15 +80,85 @@ describe("useDeletePlaylist", () => {
     expect(result.current.isLoading).toBe(false);
   });
 
-  it("keeps the notes file when the playlist could not be deleted", async () => {
-    const playlist = makePlaylist("id:a", { id: "id:notes", path: "/Demos/a.md" });
-    filesDelete.mockRejectedValue(new TypeError("Failed to fetch"));
+  it("reports that the delete worked", async () => {
+    const playlist = makePlaylist("id:a");
     const { result } = renderDelete([playlist]);
 
-    await expect(act(() => result.current.onDeletePlaylist(playlist))).rejects.toThrow(
-      "Failed to fetch"
-    );
+    let deleted: boolean | undefined;
+    await act(async () => {
+      deleted = await result.current.onDeletePlaylist(playlist);
+    });
 
-    expect(deleteNotes).not.toHaveBeenCalled();
+    expect(deleted).toBe(true);
+    expect(result.current.errorMessage).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  describe("when the playlist file could not be deleted", () => {
+    async function failDelete(error: unknown) {
+      const playlist = makePlaylist("id:a", { id: "id:notes", path: "/Demos/a.md" });
+      filesDelete.mockRejectedValue(error);
+      const rendered = renderDelete([playlist]);
+
+      let deleted: boolean | undefined;
+      await act(async () => {
+        deleted = await rendered.result.current.onDeletePlaylist(playlist);
+      });
+      return { ...rendered, deleted };
+    }
+
+    it("keeps the playlist and its notes file, and stops loading", async () => {
+      const error = new TypeError("Failed to fetch");
+      const { deleted, result, store } = await failDelete(error);
+
+      expect(deleted).toBe(false);
+      expect(result.current.isLoading).toBe(false);
+      expect(store.get(playlistsAtom).map((p) => p.meta.id)).toEqual(["id:a"]);
+      expect(deleteNotes).not.toHaveBeenCalled();
+      expect(logError).toHaveBeenCalledWith(error);
+    });
+
+    it("asks the user to check their connection when the request failed", async () => {
+      const { result } = await failDelete(new TypeError("Failed to fetch"));
+
+      expect(result.current.errorMessage).toBe(
+        "Couldn't delete this playlist. Check your connection and try again."
+      );
+    });
+
+    it("says Dropbox would not delete it for any other error", async () => {
+      const { result } = await failDelete(
+        new DropboxResponseError(409, {}, { error_summary: "path_write/no_write_permission/.." })
+      );
+
+      expect(result.current.errorMessage).toBe("Dropbox couldn't delete this playlist.");
+    });
+
+    it("clears the message when the next delete starts", async () => {
+      const { result } = await failDelete(new TypeError("Failed to fetch"));
+      filesDelete.mockResolvedValue({ result: {} });
+
+      await act(() => result.current.onDeletePlaylist(makePlaylist("id:a")));
+
+      expect(result.current.errorMessage).toBeNull();
+    });
+  });
+
+  it("removes a playlist that was already deleted somewhere else", async () => {
+    const playlist = makePlaylist("id:a", { id: "id:notes", path: "/Demos/a.md" });
+    filesDelete.mockRejectedValue(
+      new DropboxResponseError(409, {}, { error_summary: "path_lookup/not_found/.." })
+    );
+    const { result, store } = renderDelete([playlist]);
+
+    let deleted: boolean | undefined;
+    await act(async () => {
+      deleted = await result.current.onDeletePlaylist(playlist);
+    });
+
+    expect(deleted).toBe(true);
+    expect(store.get(playlistsAtom)).toEqual([]);
+    expect(deleteNotes).toHaveBeenCalledWith(dbx, "id:notes");
+    expect(logError).not.toHaveBeenCalled();
   });
 });
