@@ -269,6 +269,30 @@ export function readTrackNotes(text: string, tracks: TrackRef[]) {
 }
 
 /**
+ * Where each track's section is in the text, from the start of its heading
+ * line to the start of the next section. The text must have "\n" line
+ * endings, like the text in the editor.
+ */
+export function getTrackSections(text: string, tracks: TrackRef[]) {
+  const doc = parseNotes(text);
+  const trackIdByIndex = new Map<number, string>();
+  matchTrackSections(doc, tracks).forEach((index, trackId) =>
+    trackIdByIndex.set(index, trackId)
+  );
+
+  const sections: { from: number; to: number; trackId: string }[] = [];
+  let from = doc.preamble.length;
+  doc.sections.forEach((section, index) => {
+    const to = from + section.raw.length;
+    const trackId = trackIdByIndex.get(index);
+    if (trackId) sections.push({ from, to, trackId });
+    from = to;
+  });
+
+  return sections;
+}
+
+/**
  * Prepares text the user typed for a section. Removes blank lines at the
  * start and end. Changes "#" and "##" headings into "###", so the text
  * cannot start a new section. In a note, renames a "### Lyrics" line, so the

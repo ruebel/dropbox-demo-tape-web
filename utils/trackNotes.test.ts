@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   cleanTrackText,
   getTrackHeading,
+  getTrackSections,
   matchTrackSections,
   newNotesFile,
   parseNotes,
@@ -233,6 +234,45 @@ describe("readTrackNotes", () => {
         note: "Vocal comes in late at 1:20.",
       },
     });
+  });
+});
+
+describe("getTrackSections", () => {
+  // The track id and text of each section found
+  function found(text: string, tracksToFind: TrackRef[]) {
+    return getTrackSections(text, tracksToFind).map(({ from, to, trackId }) => [
+      trackId,
+      text.slice(from, to),
+    ]);
+  }
+
+  it("finds each playlist track's section, from its heading to the next", () => {
+    const sections = found(FILE, tracks);
+
+    expect(sections.map(([trackId]) => trackId)).toEqual(["id:intro", "id:second"]);
+    expect(sections[0][1]).toBe(
+      "## Intro\n<!-- track: id:intro -->\n\nNeeds more **bass**.\n- [x] Fix the click at 0:04\n\n"
+    );
+    expect(sections[1][1]).toMatch(/^## Second Song\n[\s\S]*borrowed tune\n\n$/);
+  });
+
+  it("leaves out the preamble and sections whose track is not in the playlist", () => {
+    const text = found(FILE, tracks)
+      .map(([, section]) => section)
+      .join("");
+
+    expect(text).not.toContain("Recorded in the basement");
+    expect(text).not.toContain("Old Take");
+  });
+
+  it("finds a section matched by name", () => {
+    expect(found("## Intro\n\nA note\n", [intro])).toEqual([
+      ["id:intro", "## Intro\n\nA note\n"],
+    ]);
+  });
+
+  it("finds nothing in a file without sections", () => {
+    expect(found("Just a preamble at 1:20\n", tracks)).toEqual([]);
   });
 });
 
