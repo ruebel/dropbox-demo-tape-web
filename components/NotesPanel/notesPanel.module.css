@@ -1,0 +1,208 @@
+/*
+ * Stays in view while the page scrolls, between the app header (56px) and
+ * the playback bar at the bottom (85px), and scrolls on its own
+ */
+.panel {
+  background-color: var(--background);
+  border-left: 1px solid var(--bg-highlight);
+  display: grid;
+  flex: none;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: calc(100dvh - 56px - 85px);
+  position: sticky;
+  top: 0;
+
+  @media screen and (max-width: 768px) {
+    display: none;
+  }
+}
+
+/* Over the panel's left border, a little wider than it so it is easy to grab */
+.resizeHandle {
+  bottom: 0;
+  cursor: col-resize;
+  left: -4px;
+  position: absolute;
+  top: 0;
+  touch-action: none;
+  width: 8px;
+  z-index: 1;
+}
+
+/* A teal line on the border while the handle is hovered, focused or dragged */
+.resizeHandle::after {
+  bottom: 0;
+  content: "";
+  left: 3px;
+  position: absolute;
+  top: 0;
+  transition: background-color 120ms ease-in;
+  width: 2px;
+}
+
+.resizeHandle:hover::after,
+.resizeHandle:active::after,
+.resizeHandle:focus-visible::after {
+  background-color: var(--highlight);
+}
+
+.resizeHandle:focus-visible {
+  outline: none;
+}
+
+.tabs {
+  align-items: center;
+  border-bottom: 1px solid var(--bg-highlight);
+  display: flex;
+  justify-content: space-between;
+  padding-right: var(--space-medium);
+}
+
+.tabList {
+  display: flex;
+}
+
+.tab {
+  border-bottom: 2px solid var(--transparent);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  padding: 12px 16px;
+}
+
+.tab:hover {
+  color: var(--primary);
+}
+
+.tab[aria-selected="true"] {
+  border-color: var(--highlight);
+  color: var(--primary);
+}
+
+.tab:focus-visible {
+  outline: var(--outline);
+  outline-offset: -4px;
+}
+
+.tabPanel {
+  overflow-y: auto;
+  padding: var(--space-large);
+}
+
+.message {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+/* The Preview / Source control and the close button */
+.tabActions {
+  align-items: center;
+  display: flex;
+  gap: var(--space-small);
+}
+
+.tabContent {
+  display: grid;
+  gap: var(--space-medium);
+}
+
+/* Playlist tab */
+
+.path {
+  color: var(--secondary);
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Track tab */
+
+.trackName {
+  font-size: var(--fs-lg);
+  font-weight: 500;
+}
+
+.playingFrom {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.lyrics {
+  font-size: 15px;
+}
+
+.lyrics :global(.cm-editor) {
+  font-size: inherit;
+}
+
+.lyrics :global(.cm-content) {
+  line-height: 1.75;
+}
+
+/* Saving and its errors */
+
+/* Keeps its height when empty, so the editor does not move as saves start
+   and end */
+.saving {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  min-height: 16px;
+  text-align: right;
+}
+
+.saveError,
+.conflict {
+  background-color: var(--background-light);
+  border-radius: 8px;
+  box-shadow: inset 3px 0 0 var(--error);
+  font-size: var(--fs-sm);
+  padding: var(--space-medium) var(--space-medium) var(--space-medium) var(--space-large);
+}
+
+.saveError {
+  align-items: center;
+  color: var(--error);
+  display: flex;
+  gap: var(--space-medium);
+  justify-content: space-between;
+}
+
+.conflict {
+  color: var(--secondary);
+  display: grid;
+  gap: var(--space-medium);
+}
+
+.conflictLabel {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  margin-bottom: 4px;
+}
+
+.conflictText {
+  background-color: var(--background);
+  border-radius: 4px;
+  color: var(--primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  max-height: 200px;
+  overflow: auto;
+  padding: var(--space-small) var(--space-medium);
+  white-space: pre-wrap;
+}
+
+.conflictActions {
+  display: flex;
+  gap: var(--space-large);
+  justify-content: flex-end;
+}
+
+.textButton {
+  color: var(--highlight);
+  font-size: var(--fs-sm);
+}
+
+.textButton:hover {
+  color: var(--highlight-light);
+  text-decoration: underline;
+}

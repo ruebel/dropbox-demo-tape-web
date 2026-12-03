@@ -1,5 +1,7 @@
 import { ButtonLink } from "@/components/ButtonLink/ButtonLink";
 import { ConfirmationButton } from "@/components/ConfirmationButton/ConfirmationButton";
+import { IconButton } from "@/components/IconButton/IconButton";
+import { NotesIcon } from "@/components/icons/NotesIcon";
 import { List } from "@/components/List/List";
 import { PlaylistHeader } from "@/components/PlaylistHeader/PlaylistHeader";
 import { Progress } from "@/components/Progress/Progress";
@@ -8,14 +10,22 @@ import { Track } from "@/components/Track/Track";
 import { useAudio } from "@/hooks/useAudio";
 import { useDeletePlaylist } from "@/hooks/useDeletePlaylist";
 import { useFolderSync } from "@/hooks/useFolderSync";
+import { notesSettingsAtom } from "@/state/notes";
 import { playlistAtom } from "@/state/playlists";
 import { HOME } from "@/utils/constants";
 import { getPathWithoutFileName } from "@/utils/file";
 import { Playlist } from "@/utils/types";
 import { editPlaylistUrl } from "@/utils/url";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import styles from "./playlistDetails.module.css";
+
+// Loaded only on this page, because the editor in it is large
+const NotesPanel = dynamic(
+  () => import("@/components/NotesPanel/NotesPanel").then((m) => m.NotesPanel),
+  { ssr: false }
+);
 
 type PlaylistDetailsProps = {
   id: string;
@@ -26,6 +36,8 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
   const { audioState, onPause, onPlay, track } = useAudio();
   const { isLoading, onDeletePlaylist } = useDeletePlaylist();
   const { errorMessage, isSyncing } = useFolderSync(id);
+  const [{ isPanelOpen: isNotesOpen }, setNotesSettings] =
+    useAtom(notesSettingsAtom);
   const { push } = useRouter();
 
   if (!playlist) return null;
@@ -49,59 +61,72 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
   }
 
   return (
-    <div>
-      <div className={styles.header}>
-        <PlaylistHeader playlist={playlist} />
-        <div className={styles.actions}>
-          <ButtonLink href={editPlaylistUrl(id)}>Edit</ButtonLink>
-          <ConfirmationButton message="Really Delete?" onClick={handleDelete}>
-            Delete
-          </ConfirmationButton>
+    <div className={styles.layout}>
+      <div className={styles.content}>
+        <div className={styles.header}>
+          <PlaylistHeader playlist={playlist} />
+          <div className={styles.actions}>
+            <span className={styles.notesToggle}>
+              <IconButton
+                ariaLabel={isNotesOpen ? "Hide notes" : "Show notes"}
+                ariaPressed={isNotesOpen}
+                onClick={() => setNotesSettings({ isPanelOpen: !isNotesOpen })}
+                size={40}
+              >
+                <NotesIcon size={22} />
+              </IconButton>
+            </span>
+            <ButtonLink href={editPlaylistUrl(id)}>Edit</ButtonLink>
+            <ConfirmationButton message="Really Delete?" onClick={handleDelete}>
+              Delete
+            </ConfirmationButton>
+          </div>
         </div>
+        {errorMessage && (
+          <div className={styles.syncError} role="alert">
+            {errorMessage}
+          </div>
+        )}
+        {isEmpty && !isFolderPlaylist && (
+          <a href={editPlaylistUrl(id)}>
+            <div className={styles.empty}>Add Tracks</div>
+          </a>
+        )}
+        {isEmpty && isFolderPlaylist && !isSyncing && !errorMessage && (
+          <div className={styles.emptyFolder}>No audio files in this folder</div>
+        )}
+        {(isLoading || isSyncing) && <Progress />}
+        <List
+          getKey={(t) => t.id}
+          items={playlist.data.tracks}
+          itemRenderer={(track, index) => {
+            // The replace row under a missing track shows its error message. A
+            // folder playlist has no replace row, because its sync removes
+            // tracks whose file is gone.
+            const isMissing =
+              !isFolderPlaylist && track.errorCode === "not_found";
+            const row = (
+              <Track
+                index={index + 1}
+                onClick={handleTrackClick}
+                showErrorTooltip={!isMissing}
+                folder={getPathWithoutFileName(track.path)}
+                track={track}
+              />
+            );
+  
+            return isMissing ? (
+              <div className={styles.missingTrack}>
+                {row}
+                <ReplaceTrack playlist={playlist} track={track} />
+              </div>
+            ) : (
+              row
+            );
+          }}
+        />
       </div>
-      {errorMessage && (
-        <div className={styles.syncError} role="alert">
-          {errorMessage}
-        </div>
-      )}
-      {isEmpty && !isFolderPlaylist && (
-        <a href={editPlaylistUrl(id)}>
-          <div className={styles.empty}>Add Tracks</div>
-        </a>
-      )}
-      {isEmpty && isFolderPlaylist && !isSyncing && !errorMessage && (
-        <div className={styles.emptyFolder}>No audio files in this folder</div>
-      )}
-      {(isLoading || isSyncing) && <Progress />}
-      <List
-        getKey={(t) => t.id}
-        items={playlist.data.tracks}
-        itemRenderer={(track, index) => {
-          // The replace row under a missing track shows its error message. A
-          // folder playlist has no replace row, because its sync removes
-          // tracks whose file is gone.
-          const isMissing =
-            !isFolderPlaylist && track.errorCode === "not_found";
-          const row = (
-            <Track
-              index={index + 1}
-              onClick={handleTrackClick}
-              showErrorTooltip={!isMissing}
-              folder={getPathWithoutFileName(track.path)}
-              track={track}
-            />
-          );
-
-          return isMissing ? (
-            <div className={styles.missingTrack}>
-              {row}
-              <ReplaceTrack playlist={playlist} track={track} />
-            </div>
-          ) : (
-            row
-          );
-        }}
-      />
+      <NotesPanel playlistId={id} />
     </div>
   );
 }

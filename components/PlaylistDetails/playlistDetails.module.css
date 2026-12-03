@@ -1,3 +1,23 @@
+/* The page, with the notes panel on its right when it is open */
+.layout {
+  align-items: flex-start;
+  display: flex;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The notes panel is hidden on phones, so its button is too */
+.notesToggle {
+  display: flex;
+
+  @media screen and (max-width: 768px) {
+    display: none;
+  }
+}
+
 .header {
   align-items: center;
   display: grid;

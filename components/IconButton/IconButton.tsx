@@ -3,6 +3,8 @@ import styles from "./iconButton.module.css";
 
 type IconButtonProps = {
   ariaLabel: string;
+  // Set for a button that turns something on and off
+  ariaPressed?: boolean;
   disabled?: boolean;
   hideBackground?: boolean;
   hideBorder?: boolean;
@@ -13,6 +15,7 @@ type IconButtonProps = {
 
 export function IconButton({
   ariaLabel,
+  ariaPressed,
   children,
   disabled = false,
   hideBackground = false,
@@ -24,6 +27,7 @@ export function IconButton({
   return (
     <button
       aria-label={ariaLabel}
+      aria-pressed={ariaPressed}
       className={styleArray([
         styles.iconButton,
         hideBackground && styles.iconButtonHideBackground,
