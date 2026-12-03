@@ -17,6 +17,10 @@ export const volumeAtom = atom(0.9);
 
 export const seekToAtom = atom(-1);
 
+// Where a track that is about to load starts, such as 1:20 after a click on
+// a timestamp in its notes. The player clears it when it loads a track.
+export const startAtAtom = atom<{ ms: number; trackId: string } | null>(null);
+
 export const showFullDetailsAtom = atom(false);
 
 // Track errors that say nothing about the file, such as a dropped connection,

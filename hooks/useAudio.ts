@@ -6,6 +6,7 @@ import {
   playingTrackIdAtom,
   seekToAtom,
   sessionTrackErrorsAtom,
+  startAtAtom,
 } from "@/state/audio";
 import { playlistAtom, updatePlaylistTrackAtom } from "@/state/playlists";
 import { updateTrackMeta } from "@/utils/file";
@@ -43,7 +44,27 @@ export function useAudio() {
     // position shows until this one plays, and previous would restart this
     // track instead of going back.
     store.set(audioPostionAtom, 0);
+    store.set(startAtAtom, null);
     setAudioState("loading");
+  }
+
+  // Plays a track from `positionMs`. The playing or paused track jumps there
+  // and plays. Any other track starts there.
+  function onPlayFrom(playlistId: string, trackId: string, positionMs: number) {
+    const isLoaded =
+      playlistId === playingPlaylistId &&
+      trackId === playingTrackId &&
+      (audioState === "playing" || audioState === "paused");
+
+    if (isLoaded) {
+      onSeekTo(positionMs);
+      if (audioState === "paused") onResume();
+      return;
+    }
+
+    onPlay(playlistId, trackId);
+    store.set(startAtAtom, { ms: positionMs, trackId });
+    store.set(audioPostionAtom, positionMs);
   }
 
   function onNext() {
@@ -157,6 +178,7 @@ export function useAudio() {
     onNext,
     onPause,
     onPlay,
+    onPlayFrom,
     onPrevious,
     onResume,
     onSeekBy,

@@ -9,6 +9,7 @@ import {
   durationAtom,
   isMutedAtom,
   seekToAtom,
+  startAtAtom,
   volumeAtom,
 } from "@/state/audio";
 import { dbxAtom, isAuthenticatedAtom } from "@/state/dropbox";
@@ -29,7 +30,7 @@ import {
   setMediaTrack,
 } from "@/utils/mediaSession";
 import { FileMeta, TrackErrorCode } from "@/utils/types";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import {
   useCallback,
   useEffect,
@@ -82,6 +83,8 @@ export function Audio() {
   const isMuted = useAtomValue(isMutedAtom);
   const volume = useAtomValue(volumeAtom);
   const [seekTo, setSeekTo] = useAtom(seekToAtom);
+  // Reads the start time when a load finishes, without re-rendering for it
+  const store = useStore();
 
   const image = playlist?.data?.image;
   // A broken image would leave the lock screen blank, so use the app icons
@@ -341,10 +344,17 @@ export function Audio() {
           // Loading a renamed file switches the playing track to the new id
           loadedTrackIdRef.current = fileLink.metadata.id;
 
+          // Read after the link arrives, so a start time set during the
+          // load still applies
+          const startAt = store.get(startAtAtom);
+          store.set(startAtAtom, null);
+
           if (resumeAtRef.current !== undefined) {
             // Reloaded after an error, so continue from the same spot
             player.currentTime = resumeAtRef.current;
             resumeAtRef.current = undefined;
+          } else if (startAt?.trackId === track.id) {
+            player.currentTime = startAt.ms / 1000;
           }
 
           startPlayback(player);
@@ -384,6 +394,7 @@ export function Audio() {
     isAuthenticated,
     playlist?.meta?.id,
     reloadCount,
+    store,
     track?.id,
   ]);
 
