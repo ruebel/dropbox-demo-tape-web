@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Track } from "@/components/Track/Track";
 import {
@@ -166,5 +166,82 @@ describe("Track", () => {
 
     expect(screen.getByRole("button").textContent).not.toContain("Demos");
     expect(document.querySelector("[class*=folder]")).toBeNull();
+  });
+
+  it.each([
+    { hasLyrics: false, hasNote: true, kind: "notes" },
+    { hasLyrics: true, hasNote: false, kind: "lyrics" },
+    { hasLyrics: true, hasNote: true, kind: "notes and lyrics" },
+  ])("marks a track that has $kind", ({ hasLyrics, hasNote, kind }) => {
+    render(
+      <Provider store={createStore()}>
+        <Track
+          hasLyrics={hasLyrics}
+          hasNote={hasNote}
+          index={1}
+          onClick={() => {}}
+          track={makeTrack()}
+        />
+      </Provider>
+    );
+
+    const icon = screen.getByRole("button").querySelector("[class*=notesIcon]");
+    // Shown on hover
+    expect(icon?.querySelector("[role=tooltip]")?.textContent).toBe(`Track has ${kind}`);
+    // Read by screen readers, after the track name
+    expect(icon?.querySelector("[class*=visuallyHidden]")?.textContent).toBe(`, has ${kind}`);
+    // The icon and the hover text are not read twice
+    expect(icon?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(icon?.querySelector("[role=tooltip]")?.parentElement?.getAttribute("aria-hidden")).toBe(
+      "true"
+    );
+  });
+
+  it("calls onNotesClick, not onClick, for a click on the notes icon", () => {
+    const onClick = vi.fn();
+    const onNotesClick = vi.fn();
+    render(
+      <Provider store={createStore()}>
+        <Track
+          hasNote={true}
+          index={1}
+          onClick={onClick}
+          onNotesClick={onNotesClick}
+          track={makeTrack()}
+        />
+      </Provider>
+    );
+    const button = screen.getByRole("button");
+
+    fireEvent.click(button.querySelector("[class*=notesIcon]") as HTMLElement);
+
+    expect(onNotesClick).toHaveBeenCalledWith("track-1");
+    expect(onClick).not.toHaveBeenCalled();
+
+    fireEvent.click(button);
+
+    expect(onClick).toHaveBeenCalledWith("track-1");
+    expect(onNotesClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onClick for a click on the notes icon without onNotesClick", () => {
+    const onClick = vi.fn();
+    render(
+      <Provider store={createStore()}>
+        <Track hasNote={true} index={1} onClick={onClick} track={makeTrack()} />
+      </Provider>
+    );
+
+    fireEvent.click(
+      screen.getByRole("button").querySelector("[class*=notesIcon]") as HTMLElement
+    );
+
+    expect(onClick).toHaveBeenCalledWith("track-1");
+  });
+
+  it("does not mark a track without notes", () => {
+    renderTrack(makeTrack());
+
+    expect(screen.getByRole("button").textContent).not.toContain("has notes");
   });
 });

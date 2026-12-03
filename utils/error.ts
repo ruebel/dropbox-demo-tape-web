@@ -27,6 +27,17 @@ export function isPathNotFoundError(error: unknown) {
 }
 
 /**
+ * Whether Dropbox could not delete a file because nothing is at its path.
+ * Deletes report this as "path_lookup/not_found", not "path/not_found".
+ */
+export function isDeleteNotFoundError(error: unknown) {
+  return (
+    error instanceof DropboxResponseError &&
+    getErrorSummary(error).startsWith("path_lookup/not_found")
+  );
+}
+
+/**
  * Whether Dropbox did not write a file because something is already at its
  * path
  */

@@ -1,0 +1,318 @@
+/*
+ * Stays in view while the page scrolls, between the app header (56px) and
+ * the playback bar at the bottom (85px), and scrolls on its own
+ */
+.panel {
+  background-color: var(--background);
+  border-left: 1px solid var(--bg-highlight);
+  display: grid;
+  flex: none;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: calc(100dvh - 56px - 85px);
+  position: sticky;
+  top: 0;
+
+  @media screen and (max-width: 768px) {
+    display: none;
+  }
+}
+
+/* Over the panel's left border, a little wider than it so it is easy to grab */
+.resizeHandle {
+  bottom: 0;
+  cursor: col-resize;
+  left: -4px;
+  position: absolute;
+  top: 0;
+  touch-action: none;
+  width: 8px;
+  z-index: 1;
+}
+
+/* A teal line on the border while the handle is hovered, focused or dragged */
+.resizeHandle::after {
+  bottom: 0;
+  content: "";
+  left: 3px;
+  position: absolute;
+  top: 0;
+  transition: background-color 120ms ease-in;
+  width: 2px;
+}
+
+.resizeHandle:hover::after,
+.resizeHandle:active::after,
+.resizeHandle:focus-visible::after {
+  background-color: var(--highlight);
+}
+
+.resizeHandle:focus-visible {
+  outline: none;
+}
+
+.tabs {
+  align-items: center;
+  border-bottom: 1px solid var(--bg-highlight);
+  display: flex;
+  justify-content: space-between;
+  padding-right: var(--space-medium);
+}
+
+.tabList {
+  display: flex;
+}
+
+.tab {
+  border-bottom: 2px solid var(--transparent);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  padding: 12px 16px;
+}
+
+.tab:hover {
+  color: var(--primary);
+}
+
+.tab[aria-selected="true"] {
+  border-color: var(--highlight);
+  color: var(--primary);
+}
+
+.tab:focus-visible {
+  outline: var(--outline);
+  outline-offset: -4px;
+}
+
+.tabPanel {
+  overflow-y: auto;
+  padding: var(--space-large);
+}
+
+.message {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+/* The Preview / Source control and the close button */
+.tabActions {
+  align-items: center;
+  display: flex;
+  gap: var(--space-small);
+}
+
+.tabContent {
+  display: grid;
+  gap: var(--space-medium);
+}
+
+/* Playlist tab */
+
+/*
+ * The same look as the folder path under each track in the track list. The
+ * track rows are buttons, which get the browser's button font (Arial in
+ * Chrome), so this names that font.
+ */
+.path {
+  color: var(--muted);
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+  line-height: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Track tab */
+
+.trackName {
+  font-size: var(--fs-lg);
+  font-weight: 500;
+}
+
+.playingFrom {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+/* Saving and its errors */
+
+/* A control (or the file path) with the saving spinner at its right end */
+.controlRow {
+  align-items: center;
+  display: flex;
+  gap: var(--space-medium);
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.savingStatus {
+  display: flex;
+  flex: none;
+}
+
+.spinner {
+  animation: spin 800ms linear infinite;
+  border: 2px solid var(--disabled);
+  border-radius: 50%;
+  border-top-color: var(--muted);
+  height: 14px;
+  width: 14px;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 2400ms;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Read by screen readers, not shown */
+.visuallyHidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.saveError,
+.conflict {
+  background-color: var(--background-light);
+  border-radius: 8px;
+  box-shadow: inset 3px 0 0 var(--error);
+  font-size: var(--fs-sm);
+  padding: var(--space-medium) var(--space-medium) var(--space-medium) var(--space-large);
+}
+
+.saveError {
+  align-items: center;
+  color: var(--error);
+  display: flex;
+  gap: var(--space-medium);
+  justify-content: space-between;
+}
+
+.conflict {
+  color: var(--secondary);
+  display: grid;
+  gap: var(--space-medium);
+}
+
+.conflictLabel {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  margin-bottom: 4px;
+}
+
+.conflictText {
+  background-color: var(--background);
+  border-radius: 4px;
+  color: var(--primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-xs);
+  max-height: 200px;
+  overflow: auto;
+  padding: var(--space-small) var(--space-medium);
+  white-space: pre-wrap;
+}
+
+.conflictActions {
+  display: flex;
+  gap: var(--space-large);
+  justify-content: flex-end;
+}
+
+.textButton {
+  color: var(--highlight);
+  font-size: var(--fs-sm);
+}
+
+.textButton:hover {
+  color: var(--highlight-light);
+  text-decoration: underline;
+}
+
+/* The full-screen player on phones */
+
+/* The Notes and Lyrics buttons under the playback buttons */
+.playerNotesButtons {
+  border-top: 1px solid var(--bg-highlight);
+  display: grid;
+  gap: var(--space-medium);
+  grid-template-columns: 1fr 1fr;
+  padding-top: var(--space-large);
+}
+
+/* The notes view: covers the screen, on top of the player */
+.notesView {
+  background-color: var(--background);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  inset: 0;
+  position: fixed;
+  z-index: 3;
+}
+
+/* Takes focus when it opens, without a ring around the whole screen */
+.notesView:focus {
+  outline: none;
+}
+
+/* A plain white X */
+.notesViewClose {
+  color: var(--white);
+  display: flex;
+}
+
+/*
+ * Lines up with the full-screen player's header: the same 20px padding, the
+ * icon in a 30px column on the left, and the title centered
+ */
+.notesViewBar {
+  /* The X and the first line at the top, at the same height as the player's
+     button and title */
+  align-items: start;
+  border-bottom: 1px solid var(--bg-highlight);
+  display: grid;
+  gap: var(--space-medium);
+  grid-template-columns: 30px 1fr 30px;
+  padding: var(--space-large) var(--space-large) var(--space-medium);
+}
+
+.notesViewTitle {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+}
+
+/* The same size as the playlist name in the player's header */
+.notesViewTrack {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  /* As tall as the X, so the two line up */
+  line-height: 30px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notesViewPlaylist {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notesViewBody {
+  align-content: start;
+  display: grid;
+  gap: var(--space-medium);
+  overflow-y: auto;
+  padding: var(--space-large);
+}

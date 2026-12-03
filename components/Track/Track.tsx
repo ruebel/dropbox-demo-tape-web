@@ -2,6 +2,7 @@ import { PlaylistTrack } from "@/utils/types";
 
 import { ErrorIcon } from "@/components/icons/ErrorIcon";
 import { HeadsetIcon } from "@/components/icons/HeadsetIcon";
+import { NotesIcon } from "@/components/icons/NotesIcon";
 import { PauseIcon } from "@/components/icons/PauseIcon";
 import { PlayIcon } from "@/components/icons/PlayIcon";
 import { Tooltip } from "@/components/Tooltip/Tooltip";
@@ -19,11 +20,27 @@ import { useAtomValue } from "jotai";
 import { useId } from "react";
 import styles from "./track.module.css";
 
+/**
+ * What a track has, for its notes icon: "notes", "lyrics", "notes and
+ * lyrics", or null for neither
+ */
+function getNotesKind(hasNote: boolean, hasLyrics: boolean) {
+  if (hasNote && hasLyrics) return "notes and lyrics";
+  if (hasNote) return "notes";
+  if (hasLyrics) return "lyrics";
+  return null;
+}
+
 type TrackProps = {
   // The folder the track's file is in, shown under the title
   folder?: string;
+  // Show a notes icon after the name when the track has lyrics or a note
+  hasLyrics?: boolean;
+  hasNote?: boolean;
   index: number;
   onClick: (id: string) => void;
+  // Called instead of onClick for a click on the notes icon
+  onNotesClick?: (id: string) => void;
   // False when the error message is already shown next to the track
   showErrorTooltip?: boolean;
   track: PlaylistTrack;
@@ -31,8 +48,11 @@ type TrackProps = {
 
 export function Track({
   folder,
+  hasLyrics = false,
+  hasNote = false,
   index,
   onClick,
+  onNotesClick,
   showErrorTooltip = true,
   track,
 }: TrackProps) {
@@ -48,6 +68,8 @@ export function Track({
   const sessionError = useAtomValue(sessionTrackErrorsAtom)[track.id];
   const error = track.error || sessionError;
   const hasErrorTooltip = !!error && showErrorTooltip;
+  const notesTooltipId = useId();
+  const notesKind = getNotesKind(hasNote, hasLyrics);
 
   return (
     <button
@@ -82,7 +104,29 @@ export function Track({
         )}
       </span>
       <span className={styles.title}>
-        <span className={styles.trackName}>{removeExtension(track.name)}</span>
+        <span className={styles.nameRow}>
+          <span className={styles.trackName}>{removeExtension(track.name)}</span>
+          {notesKind && (
+            <span
+              className={styles.notesIcon}
+              onClick={
+                onNotesClick &&
+                ((event) => {
+                  // The row's own click would run too
+                  event.stopPropagation();
+                  onNotesClick(track.id);
+                })
+              }
+            >
+              <NotesIcon size={16} />
+              <span className={styles.visuallyHidden}>, has {notesKind}</span>
+              {/* Shown on hover. Screen readers get the text above. */}
+              <span aria-hidden="true">
+                <Tooltip id={notesTooltipId}>Track has {notesKind}</Tooltip>
+              </span>
+            </span>
+          )}
+        </span>
         {folder && (
           <span className={styles.folder}>
             {/* Keeps the path left to right inside the right-to-left box */}

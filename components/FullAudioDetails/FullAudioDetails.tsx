@@ -14,7 +14,15 @@ import { PreviousIcon } from "@/components/icons/PreviousIcon";
 import { useAudio } from "@/hooks/useAudio";
 import { isAuthenticatedAtom } from "@/state/dropbox";
 import { removeExtension } from "@/utils/file";
+import dynamic from "next/dynamic";
 import styles from "./fullAudioDetails.module.css";
+
+// Loaded when the player opens, because the editor in it is large and this
+// player is on every page
+const PlayerNotes = dynamic(
+  () => import("@/components/NotesPanel/PlayerNotes").then((m) => m.PlayerNotes),
+  { ssr: false }
+);
 
 export function FullAudioDetails() {
   const [showFullDetails, setShowFullDetails] = useAtom(showFullDetailsAtom);
@@ -35,7 +43,6 @@ export function FullAudioDetails() {
   return (
     <div className={styles.root}>
       <div className={styles.header}>
-        <div className={styles.playlistName}>{playlist?.data?.title}</div>
         <IconButton
           ariaLabel="expand"
           hideBorder={true}
@@ -43,6 +50,9 @@ export function FullAudioDetails() {
         >
           <ChevronDownIcon size={30} />
         </IconButton>
+        <div className={styles.playlistName}>{playlist?.data?.title}</div>
+        {/* Keeps the title centered across from the button */}
+        <span aria-hidden="true" />
       </div>
       <PlaylistImage playlist={playlist} size="100%" />
       <div className={styles.info}>
@@ -84,6 +94,7 @@ export function FullAudioDetails() {
           <NextIcon size={25} />
         </IconButton>
       </div>
+      <PlayerNotes />
     </div>
   );
 }

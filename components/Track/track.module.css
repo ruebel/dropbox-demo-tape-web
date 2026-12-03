@@ -16,7 +16,7 @@
   text-align: left;
   width: 100%;
 
-  @media screen and (max-width: 768px) {
+  @container (max-width: 768px) {
     grid-template-columns: 40px 1fr 45px;
     padding: var(--space-medium);
   }
@@ -100,10 +100,44 @@
   min-width: 0;
 }
 
+/* The name, and the notes icon right after it */
+.nameRow {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
 .trackName {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Keeps its size when a long name is cut short */
+.notesIcon {
+  color: var(--muted);
+  display: flex;
+  flex: none;
+  /* Anchors its Tooltip */
+  position: relative;
+  /* Hidden even when a failed track's row shows its error Tooltip */
+  --tooltip-display: none;
+}
+
+/* Shows the Tooltip that says what the track has */
+.notesIcon:hover {
+  --tooltip-display: block;
+}
+
+/* Read by screen readers, not shown */
+.visuallyHidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .folder {
@@ -119,7 +153,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 
-  @media screen and (max-width: 768px) {
+  @container (max-width: 768px) {
     display: none;
   }
 }
@@ -135,7 +169,7 @@
   line-height: 15px;
   text-align: right;
 
-  @media screen and (max-width: 768px) {
+  @container (max-width: 768px) {
     display: none;
   }
 }

@@ -1,3 +1,30 @@
+/* The page, with the notes panel on its right when it is open */
+.layout {
+  align-items: flex-start;
+  display: flex;
+}
+
+/*
+ * A container, so the track rows and the header below switch layout on this
+ * box's width, which shrinks when the notes panel opens. Their rules use
+ * unnamed @container queries, because CSS Modules can rename a container's
+ * name differently in each file.
+ */
+.content {
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The notes panel is hidden on phones, so its button is too */
+.notesToggle {
+  display: flex;
+
+  @media screen and (max-width: 768px) {
+    display: none;
+  }
+}
+
 .header {
   align-items: center;
   display: grid;
@@ -5,16 +32,25 @@
   padding: 20px;
   grid-template-columns: 1fr;
   
-  @media (min-width: 768px) {
+  @container (min-width: 768px) {
     grid-template-columns: 1fr auto;
   }
 }
 
 .actions {
   align-items: center;
-  display: grid;
-  grid-auto-flow: column;
-  grid-gap: 20px;
+  display: flex;
+  gap: 20px;
+}
+
+/*
+ * When the header stacks, Edit and Delete share the row, and the notes
+ * button keeps its size
+ */
+@container (width < 768px) {
+  .actions > :not(.notesToggle) {
+    flex: 1;
+  }
 }
 
 .empty {
@@ -50,7 +86,8 @@
   text-align: center;
 }
 
-.syncError {
+/* An error above the tracks, from a folder sync or a delete */
+.error {
   background-color: var(--background-light);
   border-radius: 10px;
   box-shadow: inset 3px 0 0 var(--error);

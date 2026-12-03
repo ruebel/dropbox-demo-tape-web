@@ -8,7 +8,7 @@
   gap: var(--space-medium);
   padding: var(--space-small) var(--space-large) var(--space-medium) 55px;
 
-  @media screen and (max-width: 768px) {
+  @container (max-width: 768px) {
     padding: var(--space-small) var(--space-medium) var(--space-medium);
   }
 }
@@ -57,7 +57,7 @@
   grid-template-columns: 1fr auto;
 
   /* The message goes on its own line above the buttons */
-  @media screen and (max-width: 768px) {
+  @container (max-width: 768px) {
     grid-template-columns: 1fr;
     justify-items: start;
   }
@@ -71,7 +71,7 @@
  * So an empty message does not leave a blank line on mobile. Desktop keeps it,
  * because it holds the buttons in the right column.
  */
-@media screen and (max-width: 768px) {
+@container (max-width: 768px) {
   .message:empty {
     display: none;
   }

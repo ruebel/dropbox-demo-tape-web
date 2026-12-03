@@ -5,14 +5,16 @@ import { describe, expect, it, vi } from "vitest";
 import { useAudio } from "@/hooks/useAudio";
 import {
   audioPostionAtom,
+  audioStateAtom,
   durationAtom,
   playingPlaylistIdAtom,
   playingTrackIdAtom,
   seekToAtom,
+  startAtAtom,
 } from "@/state/audio";
 import { playlistsAtom } from "@/state/playlists";
 import { transformFile } from "@/utils/file";
-import { FileMeta, Playlist } from "@/utils/types";
+import { AudioState, FileMeta, Playlist } from "@/utils/types";
 
 vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
 
@@ -35,10 +37,16 @@ const second = transformFile(file("/Band/Second.mp3"));
 // Plays `trackId` from the two-track playlist, `positionMs` into a track
 // `durationMs` long
 function renderUseAudio({
+  audioState = "stopped",
   durationMs = 180_000,
   positionMs = 0,
   trackId = first.id,
-}: { durationMs?: number; positionMs?: number; trackId?: string } = {}) {
+}: {
+  audioState?: AudioState;
+  durationMs?: number;
+  positionMs?: number;
+  trackId?: string;
+} = {}) {
   const store = createStore();
   store.set(playlistsAtom, [
     {
@@ -50,6 +58,7 @@ function renderUseAudio({
   store.set(playingTrackIdAtom, trackId);
   store.set(durationAtom, durationMs);
   store.set(audioPostionAtom, positionMs);
+  store.set(audioStateAtom, audioState);
 
   const { result } = renderHook(() => useAudio(), {
     wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
@@ -132,11 +141,55 @@ describe("useAudio", () => {
 
   it("starts a new track at the beginning", () => {
     const { result, store } = renderUseAudio({ positionMs: 90_000 });
+    store.set(startAtAtom, { ms: 80_000, trackId: second.id });
 
     act(() => result.current.onNext());
 
     expect(store.get(playingTrackIdAtom)).toBe(second.id);
     expect(store.get(audioPostionAtom)).toBe(0);
+    expect(store.get(startAtAtom)).toBeNull();
+  });
+
+  describe("onPlayFrom", () => {
+    it("moves the playing track to the time", () => {
+      const { result, store } = renderUseAudio({ audioState: "playing" });
+
+      act(() => result.current.onPlayFrom(playlistFile.id, first.id, 80_000));
+
+      expect(store.get(seekToAtom)).toBe(80_000);
+      expect(store.get(audioStateAtom)).toBe("playing");
+      expect(store.get(startAtAtom)).toBeNull();
+    });
+
+    it("moves the paused track to the time and plays it", () => {
+      const { result, store } = renderUseAudio({ audioState: "paused" });
+
+      act(() => result.current.onPlayFrom(playlistFile.id, first.id, 80_000));
+
+      expect(store.get(seekToAtom)).toBe(80_000);
+      expect(store.get(audioStateAtom)).toBe("playing");
+    });
+
+    it("starts another track at the time", () => {
+      const { result, store } = renderUseAudio({ audioState: "playing" });
+
+      act(() => result.current.onPlayFrom(playlistFile.id, second.id, 80_000));
+
+      expect(store.get(playingTrackIdAtom)).toBe(second.id);
+      expect(store.get(audioStateAtom)).toBe("loading");
+      expect(store.get(startAtAtom)).toEqual({ ms: 80_000, trackId: second.id });
+      expect(store.get(audioPostionAtom)).toBe(80_000);
+      expect(store.get(seekToAtom)).toBe(-1);
+    });
+
+    it("starts the stopped track at the time", () => {
+      const { result, store } = renderUseAudio({ audioState: "stopped" });
+
+      act(() => result.current.onPlayFrom(playlistFile.id, first.id, 80_000));
+
+      expect(store.get(audioStateAtom)).toBe("loading");
+      expect(store.get(startAtAtom)).toEqual({ ms: 80_000, trackId: first.id });
+    });
   });
 
   it("does not seek without a track", () => {

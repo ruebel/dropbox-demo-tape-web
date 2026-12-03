@@ -13,6 +13,7 @@ import {
   playingPlaylistIdAtom,
   playingTrackIdAtom,
   sessionTrackErrorsAtom,
+  startAtAtom,
   volumeAtom,
 } from "@/state/audio";
 import { isAuthenticatedAtom } from "@/state/dropbox";
@@ -145,6 +146,32 @@ describe("Audio", () => {
     await act(async () => load.resolve("https://dl.test/first.mp3"));
 
     expect(getTrackLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts a track at its start time", async () => {
+    const load = deferredLink(first);
+    vi.mocked(getTrackLink).mockReturnValue(load.promise);
+    const { audio, store } = renderAudio();
+
+    // Set during the load, like a click on a timestamp
+    act(() => store.set(startAtAtom, { ms: 80_000, trackId: first.id }));
+    await act(async () => load.resolve("https://dl.test/first.mp3"));
+
+    expect(audio.currentTime).toBe(80);
+    expect(store.get(startAtAtom)).toBeNull();
+  });
+
+  it("ignores a start time for another track", async () => {
+    const load = deferredLink(first);
+    vi.mocked(getTrackLink).mockReturnValue(load.promise);
+    const { audio, store } = renderAudio({
+      setUp: (s) => s.set(startAtAtom, { ms: 80_000, trackId: second.id }),
+    });
+
+    await act(async () => load.resolve("https://dl.test/first.mp3"));
+
+    expect(audio.currentTime).toBe(0);
+    expect(store.get(startAtAtom)).toBeNull();
   });
 
   it("ignores a link that arrives after switching tracks", async () => {
