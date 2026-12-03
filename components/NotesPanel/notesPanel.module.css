@@ -107,9 +107,16 @@
 
 /* Playlist tab */
 
+/*
+ * The same look as the folder path under each track in the track list. The
+ * track rows are buttons, which get the browser's button font (Arial in
+ * Chrome), so this names that font.
+ */
 .path {
-  color: var(--secondary);
-  font-size: var(--fs-xs);
+  color: var(--muted);
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+  line-height: 15px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -125,18 +132,6 @@
 .playingFrom {
   color: var(--muted);
   font-size: var(--fs-sm);
-}
-
-.lyrics {
-  font-size: 15px;
-}
-
-.lyrics :global(.cm-editor) {
-  font-size: inherit;
-}
-
-.lyrics :global(.cm-content) {
-  line-height: 1.75;
 }
 
 /* Saving and its errors */

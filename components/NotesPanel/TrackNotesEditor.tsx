@@ -70,7 +70,6 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
       <NotesStatus state={state}>
         <NoteEditor
           ariaLabel={`${isLyrics ? "Lyrics" : "Note"} for ${trackName}`}
-          className={isLyrics ? styles.lyrics : undefined}
           // A new editor for each track and field, so text typed for one
           // never goes to another
           key={`${playingPlaylistId}:${track.id}:${trackMode}`}
