@@ -264,6 +264,20 @@ describe("NotesPanel", () => {
       );
     });
 
+    it("saves the edits when the user switches to the lyrics", async () => {
+      const store = makeStore();
+      vi.mocked(saveNotes).mockResolvedValue({ id: "id:notes", path: "/Band/Demos.md", rev: "r2" });
+      store.set(playingPlaylistIdAtom, DEMOS.meta.id);
+      store.set(playingTrackIdAtom, intro.id);
+      showTrackTab(store);
+      typeAtStart(getView("Note for Intro"), "Louder. ");
+
+      fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
+
+      await waitFor(() => expect(saveNotes).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(saveNotes).mock.calls[0][2]).toContain("Louder. Needs more");
+    });
+
     it("saves the edits when the next track starts", async () => {
       const store = makeStore();
       vi.mocked(saveNotes).mockResolvedValue({ id: "id:notes", path: "/Band/Demos.md", rev: "r2" });

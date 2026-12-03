@@ -42,12 +42,13 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
   const save = useSetAtom(saveNotesAtom);
   const trackId = track?.id;
 
-  // The next track can start while the user types, so this saves the edits
-  // to the track that was playing
+  // Saves when the editor closes: when the next track starts while the user
+  // types, or when they switch between Notes and Lyrics. A closing editor
+  // does not report that it lost focus.
   useEffect(() => {
     if (!playingPlaylistId || !trackId) return;
     return () => void save(playingPlaylistId);
-  }, [playingPlaylistId, save, trackId]);
+  }, [playingPlaylistId, save, trackId, trackMode]);
 
   if (!track) return null;
 
