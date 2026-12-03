@@ -33,6 +33,9 @@ const editorTheme = EditorView.theme(
       fontSize: "14px",
     },
     "&.cm-focused": { outline: "none" },
+    // CodeMirror's base theme sets a monospace font here. Preview uses the
+    // page's font, and source mode sets monospace below.
+    ".cm-scroller": { fontFamily: "inherit" },
     ".cm-content": {
       // The same color as the text
       caretColor: "var(--secondary)",
