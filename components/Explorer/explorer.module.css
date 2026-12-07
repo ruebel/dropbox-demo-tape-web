@@ -49,8 +49,13 @@
   font-size: var(--fs-small);
 }
 
+/* At most two lines, so a long name fits in the row */
 .entryName {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
   font-size: var(--fs-medium);
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 .breadcrumbTrail {
@@ -151,4 +156,17 @@
   display: flex;
   position: absolute;
   right: -5px;
+}
+
+/* The Modified columns are hidden on phones, so the name takes their space */
+@media screen and (max-width: 768px) {
+  .header,
+  .entryInner {
+    grid-template-columns: 20px 1fr;
+  }
+
+  .withThumbnails .header,
+  .withThumbnails .entryInner {
+    grid-template-columns: 40px 1fr;
+  }
 }

@@ -1,7 +1,11 @@
+/*
+ * Pads only the top and bottom, so the track list reaches the page edges.
+ * The sections above it pad their own sides.
+ */
 .root {
   display: grid;
   gap: 20px;
-  padding: 20px;
+  padding: 20px 0;
 }
 
 .header {
@@ -9,6 +13,7 @@
   display: grid;
   gap: 20px;
   grid-template-columns: 1fr auto;
+  padding: 0 20px;
 
   @media (max-width: 768px) {
     grid-template-columns: 1fr;
@@ -63,6 +68,7 @@
   display: grid;
   gap: 20px;
   grid-template-columns: auto 1fr;
+  padding: 0 20px;
 
   @media (max-width: 768px) {
     grid-template-columns: 1fr;
@@ -78,14 +84,14 @@
   border: 1px dashed var(--muted);
   border-radius: 10px;
   padding: 20px;
-  margin: 20px;
-  width: calc(100% - 40px);
+  margin: 20px 40px;
+  width: calc(100% - 80px);
   transition: var(--transition);
   text-align: center;
 
   @media screen and (max-width: 768px){
-    margin: 20px 0;
-    width: 100%;
+    margin: 20px;
+    width: calc(100% - 40px);
   }
 }
 
@@ -100,7 +106,7 @@
 .tracksSection {
   display: grid;
   gap: var(--space-medium);
-  padding-top: 20px;
+  padding: 20px 20px 0;
 }
 
 .tracksHeader {

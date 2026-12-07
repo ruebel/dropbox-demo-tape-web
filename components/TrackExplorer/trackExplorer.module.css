@@ -1,9 +1,17 @@
+/*
+ * Stays at the top while the files scroll, so Save and Cancel stay in reach.
+ * Above the loading bar, which has a z-index of 1.
+ */
 .header {
+  background-color: var(--background);
   display: grid;
   flex-direction: row;
   gap: 20px;
   grid-template-columns: 1fr auto;
   padding: 20px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 
   @media screen and (max-width: 768px) {
     grid-template-columns: 1fr;
