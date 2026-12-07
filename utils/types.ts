@@ -51,14 +51,36 @@ export type PlaylistNotes = {
   path: string;
 };
 
+// The texts a track can have
+export type TrackNoteField = "note" | "lyrics" | "chords";
+
+// One text of a track, and the last save that changed it
+export type NoteEntry = {
+  text: string;
+  // When the text last changed, as an ISO time. Also the entry's version:
+  // the app compares it for equality only, never as a time.
+  updatedAt: string;
+  // The Dropbox account id of the person who last changed the text
+  updatedBy: string;
+};
+
+export type TrackNotes = Partial<Record<TrackNoteField, NoteEntry>>;
+
 export type PlaylistData = {
   artist: string;
   // Set for a folder playlist, whose tracks come from this folder
   folder?: PlaylistFolder;
   image?: EnhancedFileMeta | undefined;
-  // Set once the playlist has a notes file
+  // The markdown notes file, set once the playlist has one. `trackNotes`
+  // replaces it.
   notes?: PlaylistNotes;
+  // Which entries each person saw: by account id, then by entry key (see
+  // getEntryKey), the `updatedAt` of the entry when they saw it
+  readBy?: Record<string, Record<string, string>>;
   title: string;
+  // Each track's texts, by track id. Notes of a track that left the
+  // playlist stay, so they come back with the track.
+  trackNotes?: Record<string, TrackNotes>;
   tracks: PlaylistTrack[];
 };
 
