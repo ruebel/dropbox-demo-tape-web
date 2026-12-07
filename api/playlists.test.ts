@@ -1,7 +1,11 @@
 import { Dropbox } from "dropbox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { downloadPlaylists, searchPlaylistFiles } from "@/api/playlists";
+import {
+  downloadPlaylist,
+  downloadPlaylists,
+  searchPlaylistFiles,
+} from "@/api/playlists";
 import { logError } from "@/hooks/useErrorTracking";
 import { FileMeta } from "@/utils/types";
 
@@ -175,6 +179,33 @@ describe("downloadPlaylists", () => {
     expect(dbx.filesDownload).toHaveBeenCalledWith(
       { path: "/Demos/First.mix" },
       { signal }
+    );
+  });
+});
+
+describe("downloadPlaylist", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("downloads and parses one playlist file", async () => {
+    const dbx = mockDropbox([
+      { path: "/Demos/First.mix", contents: JSON.stringify(playlistData) },
+    ]);
+
+    const playlist = await downloadPlaylist(dbx, "/Demos/First.mix");
+
+    expect(dbx.filesDownload).toHaveBeenCalledWith({ path: "/Demos/First.mix" });
+    expect(playlist.data).toEqual(playlistData);
+    expect(playlist.meta).toMatchObject({ isPlaylist: true, type: "file" });
+    expect(playlist.meta).not.toHaveProperty("fileBlob");
+  });
+
+  it("throws for a file that is not valid JSON", async () => {
+    const dbx = mockDropbox([{ path: "/Demos/Broken.mix", contents: "{ not json" }]);
+
+    await expect(downloadPlaylist(dbx, "/Demos/Broken.mix")).rejects.toThrow(
+      SyntaxError
     );
   });
 });
