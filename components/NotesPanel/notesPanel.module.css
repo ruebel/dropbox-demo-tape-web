@@ -9,6 +9,12 @@
   flex: none;
   grid-template-rows: auto minmax(0, 1fr);
   height: calc(100dvh - 56px - 85px);
+  /*
+   * #body pads its bottom by 120px, 35px more than the playback bar. Without
+   * this, the panel makes the page 35px taller than the screen, and at the
+   * end of the page the sticky panel moves up by that much.
+   */
+  margin-bottom: calc(85px - 120px);
   position: sticky;
   top: 0;
 
