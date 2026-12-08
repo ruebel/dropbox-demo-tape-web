@@ -1,8 +1,12 @@
-import { dismissNotesConflictAtom, notesStateAtom, saveNotesAtom } from "@/state/notes";
 import { playlistAtom } from "@/state/playlists";
+import {
+  dismissTrackNoteConflictsAtom,
+  saveTrackNotesAtom,
+  trackNotesStateAtom,
+} from "@/state/trackNotes";
 import { removeExtension } from "@/utils/file";
-import { NotesConflict } from "@/utils/notesMerge";
-import { PlaylistTrack } from "@/utils/types";
+import { NoteConflictItem } from "@/utils/playlistNotes";
+import { PlaylistTrack, TrackNoteField } from "@/utils/types";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 import styles from "./notesPanel.module.css";
@@ -17,7 +21,7 @@ type SaveStatusProps = {
  * room of its own.
  */
 export function SavingSpinner({ playlistId }: SaveStatusProps) {
-  const { isSaving } = useAtomValue(notesStateAtom(playlistId));
+  const { isSaving } = useAtomValue(trackNotesStateAtom(playlistId));
 
   // The live region stays in the page, so screen readers hear each change
   return (
@@ -37,21 +41,21 @@ export function SavingSpinner({ playlistId }: SaveStatusProps) {
  * could not be merged with someone else's changes. Nothing otherwise.
  */
 export function SaveMessages({ playlistId }: SaveStatusProps) {
-  const state = useAtomValue(notesStateAtom(playlistId));
+  const state = useAtomValue(trackNotesStateAtom(playlistId));
   const tracks = useAtomValue(playlistAtom(playlistId))?.data.tracks ?? [];
-  const save = useSetAtom(saveNotesAtom);
-  const dismiss = useSetAtom(dismissNotesConflictAtom);
+  const save = useSetAtom(saveTrackNotesAtom);
+  const dismiss = useSetAtom(dismissTrackNoteConflictsAtom);
 
   return (
     <>
-      {state.conflict && (
+      {state.conflicts.length > 0 && (
         <ConflictMessage
-          conflict={state.conflict}
+          conflicts={state.conflicts}
           onDismiss={() => dismiss(playlistId)}
           tracks={tracks}
         />
       )}
-      {state.status === "ready" && !!state.error && !state.isSaving && (
+      {!!state.error && !state.isSaving && (
         <div className={styles.saveError} role="alert">
           <span>Couldn&apos;t save the notes. Your changes are kept.</span>
           <button className={styles.textButton} onClick={() => save(playlistId)} type="button">
@@ -64,23 +68,28 @@ export function SaveMessages({ playlistId }: SaveStatusProps) {
 }
 
 type ConflictMessageProps = {
-  conflict: NotesConflict;
+  conflicts: NoteConflictItem[];
   onDismiss: () => void;
   tracks: PlaylistTrack[];
 };
 
-function ConflictMessage({ conflict, onDismiss, tracks }: ConflictMessageProps) {
+const FIELD_LABELS: Record<TrackNoteField, string> = {
+  chords: "chords",
+  lyrics: "lyrics",
+  note: "note",
+};
+
+function ConflictMessage({ conflicts, onDismiss, tracks }: ConflictMessageProps) {
   const [isCopied, setIsCopied] = useState(false);
   const trackName = (id: string) =>
     removeExtension(tracks.find((track) => track.id === id)?.name ?? "") || "A track";
 
-  const parts =
-    conflict.kind === "file"
-      ? [{ label: "Your notes file", text: conflict.text }]
-      : conflict.items.map((item) => ({
-          label: `${trackName(item.trackId)}: ${item.field === "lyrics" ? "lyrics" : "note"}`,
-          text: item.text,
-        }));
+  const parts = conflicts.map((item, index) => ({
+    // A text can conflict again after the user saw the message
+    key: `${item.trackId}:${item.field}:${index}`,
+    label: `${trackName(item.trackId)}: ${FIELD_LABELS[item.field]}`,
+    text: item.text,
+  }));
 
   async function copy() {
     await navigator.clipboard.writeText(parts.map((part) => part.text).join("\n\n"));
@@ -94,7 +103,7 @@ function ConflictMessage({ conflict, onDismiss, tracks }: ConflictMessageProps) 
         version is kept. Your text is below, so you can add it again.
       </p>
       {parts.map((part) => (
-        <div key={part.label}>
+        <div key={part.key}>
           <div className={styles.conflictLabel}>{part.label}</div>
           <pre className={styles.conflictText}>{part.text}</pre>
         </div>

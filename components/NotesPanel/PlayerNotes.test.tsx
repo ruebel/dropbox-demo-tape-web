@@ -1,57 +1,58 @@
 import { EditorView } from "@codemirror/view";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { users } from "dropbox";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { uploadFile } from "@/api/file";
-import { downloadNotes, saveNotes } from "@/api/notes";
+import { downloadPlaylist } from "@/api/playlists";
 import { PlayerNotes } from "@/components/NotesPanel/PlayerNotes";
 import { playingPlaylistIdAtom, playingTrackIdAtom } from "@/state/audio";
 import { isAuthenticatedAtom } from "@/state/dropbox";
-import { notesSettingsAtom, notesStateAtom } from "@/state/notes";
-import { playlistsAtom } from "@/state/playlists";
-import { Playlist, PlaylistTrack } from "@/utils/types";
+import { notesSettingsAtom } from "@/state/notes";
+import { playlistAtom, playlistsAtom } from "@/state/playlists";
+import { currentUserAtom } from "@/state/users";
+import { Playlist, PlaylistData, PlaylistTrack } from "@/utils/types";
 
-vi.mock("@/api/notes", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/notes")>()),
-  downloadNotes: vi.fn(),
-  saveNotes: vi.fn(),
-}));
 vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/api/notes", () => ({ deleteNotes: vi.fn(), downloadNotes: vi.fn() }));
+vi.mock("@/api/playlists", () => ({
+  downloadPlaylist: vi.fn(),
+  downloadPlaylists: vi.fn(),
+  searchPlaylistFiles: vi.fn(),
+}));
 vi.mock("@/hooks/useErrorTracking", () => ({ logError: vi.fn() }));
-
-// The last change a downloaded notes file reports
-const LAST_CHANGE = { modifiedAt: "2026-11-20T09:00:00Z", modifiedBy: undefined };
 
 const intro = { id: "id:intro", name: "Intro.mp3" } as PlaylistTrack;
 const second = { id: "id:second", name: "Second Song.mp3" } as PlaylistTrack;
-const DEMOS = {
-  data: { artist: "The Low Ends", title: "Demos", tracks: [intro, second] },
-  meta: { id: "id:demos", path: "/Band/Demos.mix", path_display: "/Band/Demos.mix" },
-} as unknown as Playlist;
-const NOTES =
-  "## Intro\n<!-- track: id:intro -->\n\nNeeds more **bass**.\n\n### Lyrics\n\nStreetlights hum\n";
+
+function entry(text: string) {
+  return { text, updatedAt: "2026-12-01T10:00:00.000Z", updatedBy: "dbid:band" };
+}
+
+function makeDemos(text = "Needs more **bass**.") {
+  return {
+    data: {
+      artist: "The Low Ends",
+      title: "Demos",
+      trackNotes: { [intro.id]: { lyrics: entry("Streetlights hum"), note: entry(text) } },
+      tracks: [intro, second],
+    },
+    meta: { id: "id:demos", path_lower: "/band/demos.mix", rev: "1" },
+  } as unknown as Playlist;
+}
+
+const DEMOS = makeDemos();
 
 function makeStore({ isPlaying = true } = {}) {
   const store = createStore();
   store.set(playlistsAtom, [DEMOS]);
+  store.set(currentUserAtom, { account_id: "dbid:me" } as users.FullAccount);
   if (isPlaying) {
     store.set(playingPlaylistIdAtom, DEMOS.meta.id);
     store.set(playingTrackIdAtom, intro.id);
   }
   return store;
-}
-
-function setLoaded(store: ReturnType<typeof createStore>) {
-  store.set(notesStateAtom(DEMOS.meta.id), {
-    conflict: null,
-    error: null,
-    file: { id: "id:notes", path: "/Band/Demos.md", rev: "r1" },
-    isSaving: false,
-    savedText: NOTES,
-    status: "ready",
-    text: NOTES,
-  });
 }
 
 function renderNotes(store: ReturnType<typeof createStore>) {
@@ -68,14 +69,8 @@ const editorText = (name: string) => screen.getByRole("textbox", { name }).textC
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
-  vi.mocked(downloadNotes).mockResolvedValue({ ...LAST_CHANGE,
-    id: "id:notes",
-    path: "/Band/Demos.md",
-    rev: "r1",
-    text: NOTES,
-  });
-  vi.mocked(saveNotes).mockResolvedValue({ id: "id:notes", path: "/Band/Demos.md", rev: "r2" });
-  vi.mocked(uploadFile).mockResolvedValue(DEMOS.meta as never);
+  vi.mocked(uploadFile).mockResolvedValue({ ...DEMOS.meta, rev: "2" } as never);
+  vi.mocked(downloadPlaylist).mockResolvedValue(DEMOS);
 });
 
 afterEach(() => {
@@ -85,7 +80,6 @@ afterEach(() => {
 describe("PlayerNotes", () => {
   it("shows Notes and Lyrics buttons, without an editor", () => {
     const store = makeStore();
-    setLoaded(store);
     renderNotes(store);
 
     expect(screen.getByRole("button", { name: "Notes" })).toBeTruthy();
@@ -95,7 +89,6 @@ describe("PlayerNotes", () => {
 
   it("opens the note on a full screen", () => {
     const store = makeStore();
-    setLoaded(store);
     renderNotes(store);
 
     fireEvent.click(screen.getByRole("button", { name: "Notes" }));
@@ -109,7 +102,6 @@ describe("PlayerNotes", () => {
 
   it("opens the lyrics on a full screen", () => {
     const store = makeStore();
-    setLoaded(store);
     renderNotes(store);
 
     fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
@@ -120,7 +112,6 @@ describe("PlayerNotes", () => {
 
   it("always shows the notes in preview", () => {
     const store = makeStore();
-    setLoaded(store);
     store.set(notesSettingsAtom, { editorMode: "source" });
     renderNotes(store);
 
@@ -131,7 +122,6 @@ describe("PlayerNotes", () => {
 
   it("saves and goes back to the player with the X", async () => {
     const store = makeStore();
-    setLoaded(store);
     renderNotes(store);
     fireEvent.click(screen.getByRole("button", { name: "Notes" }));
     const content = screen.getByRole("textbox", { name: "Note for Intro" });
@@ -144,13 +134,13 @@ describe("PlayerNotes", () => {
 
     expect(dialog()).toBeNull();
     expect(screen.getByRole("button", { name: "Notes" })).toBeTruthy();
-    await waitFor(() => expect(saveNotes).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(saveNotes).mock.calls[0][2]).toContain("Louder. Needs more **bass**.");
+    await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
+    const saved: PlaylistData = vi.mocked(uploadFile).mock.calls[0][1];
+    expect(saved.trackNotes?.[intro.id]?.note?.text).toBe("Louder. Needs more **bass**.");
   });
 
   it("closes with Escape", () => {
     const store = makeStore();
-    setLoaded(store);
     renderNotes(store);
     fireEvent.click(screen.getByRole("button", { name: "Notes" }));
 
@@ -161,7 +151,6 @@ describe("PlayerNotes", () => {
 
   it("follows the playing track while it is open", () => {
     const store = makeStore();
-    setLoaded(store);
     renderNotes(store);
     fireEvent.click(screen.getByRole("button", { name: "Notes" }));
 
@@ -171,23 +160,19 @@ describe("PlayerNotes", () => {
     expect(screen.getByRole("textbox", { name: "Note for Second Song" })).toBeTruthy();
   });
 
-  it("downloads the notes when they are not loaded yet", async () => {
+  it("downloads the playlist again, to show someone else's newer note", async () => {
     const store = makeStore();
+    vi.mocked(downloadPlaylist).mockResolvedValue({
+      ...makeDemos("Needs more drums."),
+      meta: { ...DEMOS.meta, rev: "3" },
+    } as Playlist);
     store.set(isAuthenticatedAtom, true);
     renderNotes(store);
     fireEvent.click(screen.getByRole("button", { name: "Notes" }));
 
-    await waitFor(() => expect(editorText("Note for Intro")).toBe("Needs more bass."));
-    expect(downloadNotes).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not download notes that are already loaded", () => {
-    const store = makeStore();
-    setLoaded(store);
-    store.set(isAuthenticatedAtom, true);
-    renderNotes(store);
-
-    expect(downloadNotes).not.toHaveBeenCalled();
+    await waitFor(() => expect(editorText("Note for Intro")).toBe("Needs more drums."));
+    expect(downloadPlaylist).toHaveBeenCalledWith(expect.anything(), DEMOS.meta.id);
+    expect(store.get(playlistAtom(DEMOS.meta.id))?.meta.rev).toBe("3");
   });
 
   it("shows nothing while nothing plays", () => {

@@ -2,8 +2,8 @@
 
 import { ButtonLink } from "@/components/ButtonLink/ButtonLink";
 import { useAudio } from "@/hooks/useAudio";
-import { useLoadNotes } from "@/hooks/useLoadNotes";
 import { useAutoSaveNotes } from "@/hooks/useAutoSaveNotes";
+import { useRefreshTrackNotes } from "@/hooks/useRefreshTrackNotes";
 import { useWarnUnsavedNotes } from "@/hooks/useWarnUnsavedNotes";
 import { playingPlaylistIdAtom } from "@/state/audio";
 import { notesSettingsAtom } from "@/state/notes";
@@ -16,14 +16,15 @@ import styles from "./notesPanel.module.css";
 /**
  * Notes and Lyrics buttons in the full-screen player on phones, where there
  * is no side panel. Each opens the playing track's note or lyrics in a view
- * that covers the screen. Downloads the notes when they are not loaded yet.
+ * that covers the screen. Downloads the playlist again when it mounts, to
+ * show notes someone else saved since the last sync.
  */
 export function PlayerNotes() {
   const { track } = useAudio();
   const playingPlaylistId = useAtomValue(playingPlaylistIdAtom);
   const setSettings = useSetAtom(notesSettingsAtom);
   const [isOpen, setIsOpen] = useState(false);
-  useLoadNotes(playingPlaylistId || null, { onlyIfNotLoaded: true });
+  useRefreshTrackNotes(playingPlaylistId || null);
   useAutoSaveNotes([playingPlaylistId]);
   useWarnUnsavedNotes([playingPlaylistId]);
 

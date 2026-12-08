@@ -3,46 +3,34 @@ import { atom, createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AUTO_SAVE_DELAY_MS, useAutoSaveNotes } from "@/hooks/useAutoSaveNotes";
-import { notesStateAtom, NotesState } from "@/state/notes";
+import { NoteDraft, trackNotesStateAtom } from "@/state/trackNotes";
 
 const { saved } = vi.hoisted(() => ({ saved: [] as string[] }));
 
-// Records the saves, and marks the notes saved like a save that worked
-vi.mock("@/state/notes", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/state/notes")>();
+// Records the saves, and clears the drafts like a save that worked
+vi.mock("@/state/trackNotes", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/state/trackNotes")>();
   return {
     ...original,
-    saveNotesAtom: atom(null, (get, set, playlistId: string) => {
+    saveTrackNotesAtom: atom(null, (_get, set, playlistId: string) => {
       saved.push(playlistId);
-      const stateAtom = original.notesStateAtom(playlistId);
-      set(stateAtom, { ...get(stateAtom), savedText: get(stateAtom).text });
+      set(original.trackNotesStateAtom(playlistId), (state) => ({ ...state, drafts: {} }));
     }),
   };
 });
 
-function readyState(text: string): NotesState {
-  return {
-    conflict: null,
-    error: null,
-    file: { id: "id:notes", path: "/Band/Demos.md", rev: "r1" },
-    isSaving: false,
-    savedText: text,
-    status: "ready",
-    text,
-  };
-}
-
 function renderAutoSave(playlistIds: string[]) {
   const store = createStore();
-  for (const id of ["id:demos", "id:other"]) {
-    store.set(notesStateAtom(id), readyState("Saved"));
-  }
   const result = renderHook(() => useAutoSaveNotes(playlistIds), {
     wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
   });
-  // An edit, the way the editor makes one
-  const edit = (id: string, text: string) =>
-    act(() => store.set(notesStateAtom(id), (state) => ({ ...state, text })));
+  // An edit, the way the editor makes one. Empty text is an edit that goes
+  // back to the saved text, which leaves no draft.
+  const edit = (id: string, text: string) => {
+    const draft: NoteDraft = { base: "", field: "note", text, trackId: "id:intro" };
+    const drafts: Record<string, NoteDraft> = text ? { "id:intro:note": draft } : {};
+    act(() => store.set(trackNotesStateAtom(id), (state) => ({ ...state, drafts })));
+  };
   return { ...result, edit, store };
 }
 
@@ -84,7 +72,7 @@ describe("useAutoSaveNotes", () => {
     const { edit } = renderAutoSave(["id:demos"]);
 
     edit("id:demos", "Saved, and");
-    edit("id:demos", "Saved");
+    edit("id:demos", "");
     act(() => vi.advanceTimersByTime(AUTO_SAVE_DELAY_MS));
 
     expect(saved).toEqual([]);
@@ -96,7 +84,7 @@ describe("useAutoSaveNotes", () => {
     edit("id:demos", "Saved, and");
     act(() => vi.advanceTimersByTime(AUTO_SAVE_DELAY_MS - 1));
     act(() =>
-      store.set(notesStateAtom("id:demos"), (state) => ({ ...state, isSaving: true }))
+      store.set(trackNotesStateAtom("id:demos"), (state) => ({ ...state, isSaving: true }))
     );
     act(() => vi.advanceTimersByTime(1));
 

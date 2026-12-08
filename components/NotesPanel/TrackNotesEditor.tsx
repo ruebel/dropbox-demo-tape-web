@@ -2,13 +2,8 @@ import { NoteEditor, NoteEditorMode } from "@/components/NoteEditor/NoteEditor";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
 import { useAudio } from "@/hooks/useAudio";
 import { playingPlaylistIdAtom } from "@/state/audio";
-import {
-  editTrackNotesAtom,
-  notesSettingsAtom,
-  notesStateAtom,
-  saveNotesAtom,
-  trackNotesAtom,
-} from "@/state/notes";
+import { notesSettingsAtom } from "@/state/notes";
+import { editTrackNoteAtom, saveTrackNotesAtom, trackTextsAtom } from "@/state/trackNotes";
 import { removeExtension } from "@/utils/file";
 import { NotesTrackMode } from "@/utils/types";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -35,11 +30,10 @@ type TrackNotesEditorProps = {
 export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
   const { onPlayFrom, track } = useAudio();
   const playingPlaylistId = useAtomValue(playingPlaylistIdAtom);
-  const state = useAtomValue(notesStateAtom(playingPlaylistId));
-  const trackNotes = useAtomValue(trackNotesAtom(playingPlaylistId));
+  const trackTexts = useAtomValue(trackTextsAtom(playingPlaylistId));
   const [{ trackMode }, setSettings] = useAtom(notesSettingsAtom);
-  const editTrackNotes = useSetAtom(editTrackNotesAtom);
-  const save = useSetAtom(saveNotesAtom);
+  const editTrackNote = useSetAtom(editTrackNoteAtom);
+  const save = useSetAtom(saveTrackNotesAtom);
   const trackId = track?.id;
 
   // Saves when the editor closes: when the next track starts while the user
@@ -67,7 +61,7 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
         <SavingSpinner playlistId={playingPlaylistId} />
       </div>
       <SaveMessages playlistId={playingPlaylistId} />
-      <NotesStatus state={state}>
+      <NotesStatus playlistId={playingPlaylistId}>
         <NoteEditor
           ariaLabel={`${isLyrics ? "Lyrics" : "Note"} for ${trackName}`}
           // A new editor for each track and field, so text typed for one
@@ -76,15 +70,16 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
           mode={mode}
           onBlur={() => save(playingPlaylistId)}
           onChange={(text) =>
-            editTrackNotes({
+            editTrackNote({
+              field: trackMode,
               playlistId: playingPlaylistId,
+              text,
               trackId: track.id,
-              update: { [trackMode]: text },
             })
           }
           onTimestampClick={(ms) => onPlayFrom(playingPlaylistId, track.id, ms)}
           placeholder={isLyrics ? "Add lyrics…" : "Add a note…"}
-          value={trackNotes.get(track.id)?.[trackMode] ?? ""}
+          value={trackTexts.get(track.id)?.[trackMode] ?? ""}
         />
       </NotesStatus>
     </>

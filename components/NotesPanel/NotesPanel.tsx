@@ -3,8 +3,8 @@
 import { IconButton } from "@/components/IconButton/IconButton";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
-import { useLoadNotes } from "@/hooks/useLoadNotes";
 import { useAutoSaveNotes } from "@/hooks/useAutoSaveNotes";
+import { useRefreshTrackNotes } from "@/hooks/useRefreshTrackNotes";
 import { useWarnUnsavedNotes } from "@/hooks/useWarnUnsavedNotes";
 import { playingPlaylistIdAtom } from "@/state/audio";
 import { DEFAULT_PANEL_WIDTH, notesSettingsAtom } from "@/state/notes";
@@ -48,10 +48,10 @@ type NotesPanelProps = {
 };
 
 /**
- * The side panel on the playlist page, with the playing track's notes. Loads
- * the page's notes when it mounts, for the track list's notes icons, and the
- * playing track's playlist notes when that is another playlist. Hidden on
- * phones.
+ * The side panel on the playlist page, with the playing track's notes.
+ * Downloads the page's playlist again when it mounts, for the track list's
+ * notes icons, and the playing track's playlist when that is another
+ * playlist. Hidden on phones.
  */
 export function NotesPanel({ playlistId }: NotesPanelProps) {
   const [settings, setSettings] = useAtom(notesSettingsAtom);
@@ -61,8 +61,10 @@ export function NotesPanel({ playlistId }: NotesPanelProps) {
   // the local cache is not written on every pointer move.
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const maxWidth = useMaxWidth();
-  useLoadNotes(playlistId);
-  useLoadNotes(playingPlaylistId && playingPlaylistId !== playlistId ? playingPlaylistId : null);
+  useRefreshTrackNotes(playlistId);
+  useRefreshTrackNotes(
+    playingPlaylistId && playingPlaylistId !== playlistId ? playingPlaylistId : null
+  );
   useAutoSaveNotes([playlistId, playingPlaylistId]);
   useWarnUnsavedNotes([playlistId, playingPlaylistId]);
 

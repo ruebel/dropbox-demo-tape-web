@@ -10,7 +10,8 @@ import { Track } from "@/components/Track/Track";
 import { useAudio } from "@/hooks/useAudio";
 import { useDeletePlaylist } from "@/hooks/useDeletePlaylist";
 import { useFolderSync } from "@/hooks/useFolderSync";
-import { notesSettingsAtom, trackNotesAtom } from "@/state/notes";
+import { notesSettingsAtom } from "@/state/notes";
+import { trackTextsAtom } from "@/state/trackNotes";
 import { playlistAtom } from "@/state/playlists";
 import { HOME } from "@/utils/constants";
 import { getPathWithoutFileName } from "@/utils/file";
@@ -43,7 +44,7 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
   const [{ isPanelOpen: isNotesOpen }, setNotesSettings] =
     useAtom(notesSettingsAtom);
   // The notes panel loads the notes, even while it is closed
-  const trackNotes = useAtomValue(trackNotesAtom(id));
+  const trackTexts = useAtomValue(trackTextsAtom(id));
   const { push } = useRouter();
 
   if (!playlist) return null;
@@ -126,8 +127,8 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
               !isFolderPlaylist && track.errorCode === "not_found";
             const row = (
               <Track
-                hasLyrics={!!trackNotes.get(track.id)?.lyrics}
-                hasNote={!!trackNotes.get(track.id)?.note}
+                hasLyrics={!!trackTexts.get(track.id)?.lyrics}
+                hasNote={!!trackTexts.get(track.id)?.note}
                 index={index + 1}
                 onClick={handleTrackClick}
                 onNotesClick={handleNotesClick}

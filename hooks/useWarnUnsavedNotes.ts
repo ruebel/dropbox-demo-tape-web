@@ -1,4 +1,4 @@
-import { hasUnsavedNotes, notesStateAtom } from "@/state/notes";
+import { hasUnsavedTrackNotes, trackNotesStateAtom } from "@/state/trackNotes";
 import { atom, useAtomValue } from "jotai";
 import { useEffect, useMemo } from "react";
 
@@ -15,8 +15,8 @@ export function useWarnUnsavedNotes(playlistIds: string[]) {
           .split("\n")
           .filter(Boolean)
           .some((id) => {
-            const state = get(notesStateAtom(id));
-            return hasUnsavedNotes(state) || state.isSaving;
+            const state = get(trackNotesStateAtom(id));
+            return hasUnsavedTrackNotes(state) || state.isSaving;
           })
       ),
     [key]
