@@ -19,6 +19,8 @@ const meta = {
   name: "Demos.md",
   path_display: "/Band/Demos.md",
   rev: "015f1",
+  server_modified: "2026-11-20T09:00:00Z",
+  sharing_info: { modified_by: "dbid:band", parent_shared_folder_id: "1", read_only: false },
 };
 
 function dropboxError(summary: string) {
@@ -46,7 +48,7 @@ describe("getDefaultNotesPath", () => {
 });
 
 describe("downloadNotes", () => {
-  it("returns the file's text, id, path and revision", async () => {
+  it("returns the file's text, id, path, revision, and last change", async () => {
     filesDownload.mockResolvedValue({
       result: { ...meta, fileBlob: new Blob(["## Intro\nA note\n"]) },
     });
@@ -55,6 +57,8 @@ describe("downloadNotes", () => {
 
     expect(notes).toEqual({
       id: "id:notes",
+      modifiedAt: "2026-11-20T09:00:00Z",
+      modifiedBy: "dbid:band",
       path: "/Band/Demos.md",
       rev: "015f1",
       text: "## Intro\nA note\n",

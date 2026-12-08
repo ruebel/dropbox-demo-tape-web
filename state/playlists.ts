@@ -143,6 +143,23 @@ function setCachedPlaylist(get: Getter, set: Setter, playlist: Playlist) {
   set(playlistsAtom, newPlaylists);
 }
 
+/**
+ * Downloads a playlist again and puts it in the local cache, to get changes
+ * someone else saved since the last sync. Keeps the cached playlist when a
+ * save changed it during the download, because the download can be older.
+ * Returns the cached playlist. Throws when the download fails.
+ */
+export const refreshPlaylistAtom = atom(null, async (get, set, playlistId: string) => {
+  const revAtStart = get(playlistAtom(playlistId))?.meta.rev;
+  const latest = await downloadPlaylist(get(dbxAtom), playlistId);
+
+  const cached = get(playlistAtom(playlistId));
+  if (cached && cached.meta.rev !== revAtStart) return cached;
+
+  setCachedPlaylist(get, set, latest);
+  return latest;
+});
+
 // How many times a save tries in all when someone else keeps changing the
 // playlist file
 const MAX_SAVE_ATTEMPTS = 3;

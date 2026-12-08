@@ -20,6 +20,9 @@ vi.mock("@/api/notes", async (importOriginal) => ({
 vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/hooks/useErrorTracking", () => ({ logError: vi.fn() }));
 
+// The last change a downloaded notes file reports
+const LAST_CHANGE = { modifiedAt: "2026-11-20T09:00:00Z", modifiedBy: undefined };
+
 const intro = { id: "id:intro", name: "Intro.mp3" } as PlaylistTrack;
 const second = { id: "id:second", name: "Second Song.mp3" } as PlaylistTrack;
 const DEMOS = {
@@ -65,7 +68,7 @@ const editorText = (name: string) => screen.getByRole("textbox", { name }).textC
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
-  vi.mocked(downloadNotes).mockResolvedValue({
+  vi.mocked(downloadNotes).mockResolvedValue({ ...LAST_CHANGE,
     id: "id:notes",
     path: "/Band/Demos.md",
     rev: "r1",

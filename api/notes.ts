@@ -16,6 +16,11 @@ export type NotesFileMeta = {
 };
 
 export type NotesFile = NotesFileMeta & {
+  // When the file last changed in Dropbox, as an ISO time
+  modifiedAt: string;
+  // The account id of the person who last changed the file. Dropbox reports
+  // it only for a file in a shared folder.
+  modifiedBy: string | undefined;
   text: string;
 };
 
@@ -54,7 +59,12 @@ export async function downloadNotes(
       throw new Error(`No file content for ${meta.path_display}`);
     }
 
-    return { ...toNotesFileMeta(meta), text: await fileBlob.text() };
+    return {
+      ...toNotesFileMeta(meta),
+      modifiedAt: meta.server_modified,
+      modifiedBy: meta.sharing_info?.modified_by,
+      text: await fileBlob.text(),
+    };
   } catch (error) {
     if (isPathNotFoundError(error)) return null;
     throw error;

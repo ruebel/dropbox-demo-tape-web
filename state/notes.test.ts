@@ -29,6 +29,9 @@ vi.mock("@/api/notes", async (importOriginal) => ({
 vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/hooks/useErrorTracking", () => ({ logError: vi.fn() }));
 
+// The last change a downloaded notes file reports
+const LAST_CHANGE = { modifiedAt: "2026-11-20T09:00:00Z", modifiedBy: undefined };
+
 const PLAYLIST_ID = "id:playlist";
 const intro = { id: "id:intro", name: "Intro.mp3" } as PlaylistTrack;
 const second = { id: "id:second", name: "Second Song.mp3" } as PlaylistTrack;
@@ -61,7 +64,7 @@ const getState = (store: ReturnType<typeof createStore>) =>
 
 async function loadedStore(text = NOTES, notes = { id: FILE.id, path: FILE.path }) {
   const store = makeStore(notes);
-  vi.mocked(downloadNotes).mockResolvedValue({ ...FILE, text });
+  vi.mocked(downloadNotes).mockResolvedValue({ ...LAST_CHANGE, ...FILE, text });
   await store.set(loadNotesAtom, PLAYLIST_ID);
   return store;
 }
@@ -94,7 +97,7 @@ describe("loadNotesAtom", () => {
 
   it("looks for a file at the default path when no file is linked", async () => {
     const store = makeStore();
-    vi.mocked(downloadNotes).mockResolvedValue({ ...FILE, text: NOTES });
+    vi.mocked(downloadNotes).mockResolvedValue({ ...LAST_CHANGE, ...FILE, text: NOTES });
 
     await store.set(loadNotesAtom, PLAYLIST_ID);
 
@@ -128,7 +131,7 @@ describe("loadNotesAtom", () => {
     vi.mocked(downloadNotes).mockImplementation(
       () =>
         new Promise((resolve) => {
-          finish = () => resolve({ ...FILE, rev: "r2", text: "# Changed\n" });
+          finish = () => resolve({ ...LAST_CHANGE, ...FILE, rev: "r2", text: "# Changed\n" });
         })
     );
 
@@ -146,7 +149,7 @@ describe("loadNotesAtom", () => {
     vi.mocked(downloadNotes).mockImplementation(
       () =>
         new Promise((resolve) => {
-          finish = () => resolve({ ...FILE, rev: "r2", text: "# Changed\n" });
+          finish = () => resolve({ ...LAST_CHANGE, ...FILE, rev: "r2", text: "# Changed\n" });
         })
     );
 
@@ -332,7 +335,7 @@ describe("saveNotesAtom", () => {
 
   it("links a file found at the default path on the first save", async () => {
     const store = makeStore();
-    vi.mocked(downloadNotes).mockResolvedValue({ ...FILE, text: NOTES });
+    vi.mocked(downloadNotes).mockResolvedValue({ ...LAST_CHANGE, ...FILE, text: NOTES });
     await store.set(loadNotesAtom, PLAYLIST_ID);
     store.set(editNotesTextAtom, { playlistId: PLAYLIST_ID, text: "# New\n" });
     vi.mocked(saveNotes).mockResolvedValue({ ...FILE, rev: "r2" });
@@ -400,7 +403,7 @@ describe("saveNotesAtom", () => {
       vi.mocked(saveNotes)
         .mockRejectedValueOnce(conflict())
         .mockResolvedValueOnce({ ...FILE, rev: "r3" });
-      vi.mocked(downloadNotes).mockResolvedValue({ ...FILE, rev: "r2", text: THEIRS });
+      vi.mocked(downloadNotes).mockResolvedValue({ ...LAST_CHANGE, ...FILE, rev: "r2", text: THEIRS });
 
       await store.set(saveNotesAtom, PLAYLIST_ID);
 
@@ -425,7 +428,7 @@ describe("saveNotesAtom", () => {
       const store = await loadedStore();
       editIntro(store, "My note");
       vi.mocked(saveNotes).mockRejectedValueOnce(conflict());
-      vi.mocked(downloadNotes).mockResolvedValue({
+      vi.mocked(downloadNotes).mockResolvedValue({ ...LAST_CHANGE,
         ...FILE,
         rev: "r2",
         text: NOTES.replace("Needs more bass.", "Their note"),
@@ -452,7 +455,7 @@ describe("saveNotesAtom", () => {
       const store = await loadedStore();
       store.set(editNotesTextAtom, { playlistId: PLAYLIST_ID, text: "# Renamed\n" });
       vi.mocked(saveNotes).mockRejectedValueOnce(conflict());
-      vi.mocked(downloadNotes).mockResolvedValue({ ...FILE, rev: "r2", text: THEIRS });
+      vi.mocked(downloadNotes).mockResolvedValue({ ...LAST_CHANGE, ...FILE, rev: "r2", text: THEIRS });
 
       await store.set(saveNotesAtom, PLAYLIST_ID);
 
@@ -485,7 +488,7 @@ describe("saveNotesAtom", () => {
       await store.set(loadNotesAtom, PLAYLIST_ID);
       editIntro(store, "My note");
       vi.mocked(createNotes).mockRejectedValueOnce(conflict());
-      vi.mocked(downloadNotes).mockResolvedValue({
+      vi.mocked(downloadNotes).mockResolvedValue({ ...LAST_CHANGE,
         ...FILE,
         text: "# Demos\n\nStarted in Obsidian\n",
       });
@@ -509,6 +512,7 @@ describe("saveNotesAtom", () => {
       const error = conflict();
       vi.mocked(saveNotes).mockRejectedValue(error);
       vi.mocked(downloadNotes).mockImplementation(async () => ({
+        ...LAST_CHANGE,
         ...FILE,
         rev: `r${vi.mocked(downloadNotes).mock.calls.length + 1}`,
         text: THEIRS,
@@ -526,7 +530,7 @@ describe("saveNotesAtom", () => {
       const store = await loadedStore();
       store.set(editNotesTextAtom, { playlistId: PLAYLIST_ID, text: "# Renamed\n" });
       vi.mocked(saveNotes).mockRejectedValueOnce(conflict());
-      vi.mocked(downloadNotes).mockResolvedValue({ ...FILE, rev: "r2", text: THEIRS });
+      vi.mocked(downloadNotes).mockResolvedValue({ ...LAST_CHANGE, ...FILE, rev: "r2", text: THEIRS });
       await store.set(saveNotesAtom, PLAYLIST_ID);
 
       store.set(dismissNotesConflictAtom, PLAYLIST_ID);

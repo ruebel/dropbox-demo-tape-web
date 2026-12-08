@@ -21,6 +21,7 @@ import {
   playlistAtom,
   playlistSyncErrorAtom,
   playlistsAtom,
+  refreshPlaylistAtom,
   syncFolderPlaylistAtom,
   updatePlaylistAtom,
   updatePlaylistTrackAtom,
@@ -505,6 +506,45 @@ describe("updatePlaylistAtom", () => {
 
     expect(uploadFile).toHaveBeenCalledTimes(1);
     expect(store.get(playlistsAtom)[0].data.artist).toBe("Artist");
+  });
+});
+
+describe("refreshPlaylistAtom", () => {
+  const playlistFile = makeFile("a");
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("puts the downloaded playlist in the cache", async () => {
+    const store = createStore();
+    store.set(playlistsAtom, [makePlaylist(playlistFile)]);
+    vi.mocked(downloadPlaylist).mockResolvedValue(makePlaylist(makeFile("a", "2")));
+
+    const result = await store.set(refreshPlaylistAtom, playlistFile.id);
+
+    expect(downloadPlaylist).toHaveBeenCalledWith(expect.anything(), playlistFile.id);
+    expect(result.data.title).toBe("a r2");
+    expect(titles(store)).toEqual(["a r2"]);
+  });
+
+  it("keeps the cached playlist when a save changed it during the download", async () => {
+    const store = createStore();
+    store.set(playlistsAtom, [makePlaylist(playlistFile)]);
+    vi.mocked(downloadPlaylist).mockImplementation(async () => {
+      // A save finishes while the older version downloads
+      store.set(playlistsAtom, [makePlaylist(makeFile("a", "3"), "saved")]);
+      return makePlaylist(makeFile("a", "2"));
+    });
+
+    const result = await store.set(refreshPlaylistAtom, playlistFile.id);
+
+    expect(result.data.title).toBe("saved");
+    expect(titles(store)).toEqual(["saved"]);
   });
 });
 
