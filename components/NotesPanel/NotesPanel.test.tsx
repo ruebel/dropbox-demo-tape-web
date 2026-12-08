@@ -117,6 +117,12 @@ function clickTimestamp(text: string) {
   });
 }
 
+// Plays the intro, so the panel shows its notes and their save status
+function playIntro(store: ReturnType<typeof createStore>) {
+  store.set(playingPlaylistIdAtom, DEMOS.meta.id);
+  store.set(playingTrackIdAtom, intro.id);
+}
+
 // Types at the start of the text, the way the user would
 function typeAtStart(view: EditorView, text: string) {
   act(() => {
@@ -137,67 +143,24 @@ afterEach(() => {
 });
 
 describe("NotesPanel", () => {
-  describe("Playlist tab", () => {
-    it("shows the notes file's path and its text with marks hidden", () => {
+  describe("the playing track", () => {
+    it("asks the user to play a track when nothing plays", () => {
       renderPanel(makeStore());
 
-      expect(screen.getByText("/Band/Demos.md")).toBeTruthy();
-      expect(editorText("Notes for Demos")).toContain("Needs more bass.");
-      expect(editorText("Notes for Demos")).not.toContain("<!-- track: id:intro -->");
+      expect(screen.getByText("Play a track to see its notes.")).toBeTruthy();
     });
 
-    it("labels a section whose track is not in the playlist", () => {
-      renderPanel(makeStore());
-
-      expect(screen.getByText("Not in this playlist")).toBeTruthy();
-    });
-
-    it("plays a section's track from a timestamp the user clicks", () => {
-      const store = makeStoreWithTimestamp();
-      renderPanel(store);
-
-      clickTimestamp("1:20");
-
-      expect(store.get(playingPlaylistIdAtom)).toBe(DEMOS.meta.id);
-      expect(store.get(playingTrackIdAtom)).toBe(intro.id);
-      expect(store.get(audioStateAtom)).toBe("loading");
-      expect(store.get(startAtAtom)).toEqual({ ms: 80_000, trackId: intro.id });
-    });
-
-    it("shows the text as it is in source mode, and keeps the choice", () => {
+    it("shows the playing track and its note", () => {
       const store = makeStore();
+      store.set(playingPlaylistIdAtom, DEMOS.meta.id);
+      store.set(playingTrackIdAtom, intro.id);
       renderPanel(store);
 
-      fireEvent.click(screen.getByRole("button", { name: "Source" }));
-
-      expect(editorText("Notes for Demos")).toContain("<!-- track: id:intro -->");
-      expect(store.get(notesSettingsAtom).editorMode).toBe("source");
-    });
-
-    it("changes the notes as the user types, and saves when they leave", async () => {
-      const store = makeStore();
-      vi.mocked(saveNotes).mockResolvedValue({ id: "id:notes", path: "/Band/Demos.md", rev: "r2" });
-      renderPanel(store);
-      const view = getView("Notes for Demos");
-
-      act(() => view.focus());
-      typeAtStart(view, "Mixed in November.\n");
-
-      expect(store.get(notesStateAtom(DEMOS.meta.id)).text).toBe(
-        `Mixed in November.\n${NOTES}`
-      );
-      expect(saveNotes).not.toHaveBeenCalled();
-
-      act(() => view.contentDOM.blur());
-
-      await waitFor(() =>
-        expect(saveNotes).toHaveBeenCalledWith(
-          expect.anything(),
-          "id:notes",
-          `Mixed in November.\n${NOTES}`,
-          "r1"
-        )
-      );
+      expect(screen.getByRole("heading", { name: "Intro" })).toBeTruthy();
+      expect(screen.getByText("Demos")).toBeTruthy();
+      expect(editorText("Note for Intro")).toBe("Needs more bass.");
+      // The bottom bar has the playback buttons
+      expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
     });
 
     it("shows a message when the notes could not load", () => {
@@ -207,37 +170,12 @@ describe("NotesPanel", () => {
         error: new TypeError("Failed to fetch"),
         status: "error",
       });
+      playIntro(store);
       renderPanel(store);
 
       expect(screen.getByRole("alert").textContent).toBe(
         "Couldn't load the notes. Check your connection."
       );
-    });
-  });
-
-  describe("Track tab", () => {
-    function showTrackTab(store: ReturnType<typeof createStore>) {
-      store.set(notesSettingsAtom, { panelTab: "track" });
-      renderPanel(store);
-    }
-
-    it("asks the user to play a track when nothing plays", () => {
-      showTrackTab(makeStore());
-
-      expect(screen.getByText("Play a track to see its notes.")).toBeTruthy();
-    });
-
-    it("shows the playing track and its note", () => {
-      const store = makeStore();
-      store.set(playingPlaylistIdAtom, DEMOS.meta.id);
-      store.set(playingTrackIdAtom, intro.id);
-      showTrackTab(store);
-
-      expect(screen.getByRole("heading", { name: "Intro" })).toBeTruthy();
-      expect(screen.getByText("Demos")).toBeTruthy();
-      expect(editorText("Note for Intro")).toBe("Needs more bass.");
-      // The bottom bar has the playback buttons
-      expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
     });
 
     it("moves the playing track to a timestamp the user clicks", () => {
@@ -245,7 +183,7 @@ describe("NotesPanel", () => {
       store.set(playingPlaylistIdAtom, DEMOS.meta.id);
       store.set(playingTrackIdAtom, intro.id);
       store.set(audioStateAtom, "playing");
-      showTrackTab(store);
+      renderPanel(store);
 
       clickTimestamp("1:20");
 
@@ -257,7 +195,7 @@ describe("NotesPanel", () => {
       const store = makeStore();
       store.set(playingPlaylistIdAtom, DEMOS.meta.id);
       store.set(playingTrackIdAtom, intro.id);
-      showTrackTab(store);
+      renderPanel(store);
 
       fireEvent.click(screen.getByRole("button", { name: "Source" }));
 
@@ -268,7 +206,7 @@ describe("NotesPanel", () => {
       const store = makeStore();
       store.set(playingPlaylistIdAtom, DEMOS.meta.id);
       store.set(playingTrackIdAtom, intro.id);
-      showTrackTab(store);
+      renderPanel(store);
 
       fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
 
@@ -283,7 +221,7 @@ describe("NotesPanel", () => {
       ));
       store.set(playingPlaylistIdAtom, OTHER.meta.id);
       store.set(playingTrackIdAtom, other.id);
-      showTrackTab(store);
+      renderPanel(store);
 
       expect(screen.getByText("Other")).toBeTruthy();
       expect(editorText("Note for Elsewhere")).toBe("From the other playlist");
@@ -293,7 +231,7 @@ describe("NotesPanel", () => {
       const store = makeStore();
       store.set(playingPlaylistIdAtom, DEMOS.meta.id);
       store.set(playingTrackIdAtom, intro.id);
-      showTrackTab(store);
+      renderPanel(store);
 
       typeAtStart(getView("Note for Intro"), "Louder. ");
 
@@ -308,7 +246,7 @@ describe("NotesPanel", () => {
       store.set(playlistsAtom, [{ ...DEMOS, data: { ...DEMOS.data, tracks: [intro, second] } }]);
       store.set(playingPlaylistIdAtom, DEMOS.meta.id);
       store.set(playingTrackIdAtom, second.id);
-      showTrackTab(store);
+      renderPanel(store);
 
       expect(getView("Note for Second").state.doc.toString()).toBe("");
       typeAtStart(getView("Note for Second"), "First idea");
@@ -323,7 +261,7 @@ describe("NotesPanel", () => {
       vi.mocked(saveNotes).mockResolvedValue({ id: "id:notes", path: "/Band/Demos.md", rev: "r2" });
       store.set(playingPlaylistIdAtom, DEMOS.meta.id);
       store.set(playingTrackIdAtom, intro.id);
-      showTrackTab(store);
+      renderPanel(store);
       typeAtStart(getView("Note for Intro"), "Louder. ");
 
       fireEvent.click(screen.getByRole("button", { name: "Lyrics" }));
@@ -339,7 +277,7 @@ describe("NotesPanel", () => {
       store.set(playlistsAtom, [{ ...DEMOS, data: { ...DEMOS.data, tracks: [intro, second] } }]);
       store.set(playingPlaylistIdAtom, DEMOS.meta.id);
       store.set(playingTrackIdAtom, intro.id);
-      showTrackTab(store);
+      renderPanel(store);
       typeAtStart(getView("Note for Intro"), "Louder. ");
 
       act(() => store.set(playingTrackIdAtom, second.id));
@@ -354,13 +292,16 @@ describe("NotesPanel", () => {
     it("shows a spinner, read as Saving, while a save runs", () => {
       const store = makeStore();
       store.set(notesStateAtom(DEMOS.meta.id), { ...readyState(NOTES), isSaving: true });
+      playIntro(store);
       renderPanel(store);
 
       expect(screen.getByRole("status").textContent).toBe("Saving…");
     });
 
     it("shows no spinner when no save runs", () => {
-      renderPanel(makeStore());
+      const store = makeStore();
+      playIntro(store);
+      renderPanel(store);
 
       expect(screen.getByRole("status").textContent).toBe("");
     });
@@ -373,6 +314,7 @@ describe("NotesPanel", () => {
         text: `${NOTES}More\n`,
       });
       vi.mocked(saveNotes).mockResolvedValue({ id: "id:notes", path: "/Band/Demos.md", rev: "r2" });
+      playIntro(store);
       renderPanel(store);
 
       expect(screen.getByRole("alert").textContent).toContain(
@@ -395,6 +337,7 @@ describe("NotesPanel", () => {
       });
       const writeText = vi.fn().mockResolvedValue(undefined);
       Object.assign(navigator, { clipboard: { writeText } });
+      playIntro(store);
       renderPanel(store);
 
       const alert = screen.getByRole("alert");
@@ -425,7 +368,6 @@ describe("NotesPanel", () => {
       });
       store.set(playingPlaylistIdAtom, DEMOS.meta.id);
       store.set(playingTrackIdAtom, intro.id);
-      store.set(notesSettingsAtom, { panelTab: "track" });
       renderPanel(store);
       const view = getView("Note for Intro");
 
@@ -451,8 +393,7 @@ describe("NotesPanel", () => {
         const store = makeStore();
         store.set(playingPlaylistIdAtom, DEMOS.meta.id);
         store.set(playingTrackIdAtom, intro.id);
-        store.set(notesSettingsAtom, { panelTab: "track" });
-        renderPanel(store);
+          renderPanel(store);
         const view = getView("Note for Intro");
         act(() => view.focus());
 
@@ -486,35 +427,12 @@ describe("NotesPanel", () => {
         });
       }
 
-      it("shows someone else's change in the Playlist tab and keeps it", async () => {
-        const store = makeStore();
-        conflictWith(NOTES.replace("Kept", "Kept, they said"));
-        renderPanel(store);
-        const view = getView("Notes for Demos");
-        act(() => view.focus());
-        const at = view.state.doc.toString().indexOf("Needs more");
-        act(() => {
-          view.dispatch({ changes: { from: at, insert: "Louder. " }, userEvent: "input.type" });
-        });
-
-        // Saves while the editor has focus
-        await act(() => store.set(saveNotesAtom, DEMOS.meta.id));
-        typeAtStart(view, "Hi. ");
-
-        expect(view.hasFocus).toBe(true);
-        const { text } = store.get(notesStateAtom(DEMOS.meta.id));
-        expect(view.state.doc.toString()).toBe(text);
-        expect(text).toContain("Louder. Needs more **bass**.");
-        expect(text).toContain("Kept, they said");
-      });
-
-      it("shows their note in the Track tab when both changed it", async () => {
+      it("shows their note when both changed it", async () => {
         const store = makeStore();
         conflictWith(NOTES.replace("Needs more **bass**.", "Needs more drums."));
         store.set(playingPlaylistIdAtom, DEMOS.meta.id);
         store.set(playingTrackIdAtom, intro.id);
-        store.set(notesSettingsAtom, { panelTab: "track" });
-        renderPanel(store);
+          renderPanel(store);
         const view = getView("Note for Intro");
         act(() => view.focus());
         typeAtStart(view, "Louder. ");
@@ -556,15 +474,11 @@ describe("NotesPanel", () => {
     });
   });
 
-  it("switches tabs and keeps the choice", () => {
-    const store = makeStore();
-    renderPanel(store);
+  it("is named by its title and has no tabs", () => {
+    renderPanel(makeStore());
 
-    fireEvent.click(screen.getByRole("tab", { name: "Track" }));
-
-    expect(screen.getByRole("tab", { name: "Track" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("tabpanel", { name: "Track" })).toBeTruthy();
-    expect(store.get(notesSettingsAtom).panelTab).toBe("track");
+    expect(screen.getByRole("complementary", { name: "Notes" })).toBeTruthy();
+    expect(screen.queryByRole("tab")).toBeNull();
   });
 
   it("hides itself with the close button", () => {

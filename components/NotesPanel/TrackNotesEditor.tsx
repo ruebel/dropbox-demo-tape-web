@@ -28,9 +28,9 @@ type TrackNotesEditorProps = {
 
 /**
  * The playing track's note or lyrics, with the Notes / Lyrics control, for
- * the side panel's Track tab and the full-screen player. Saves when the
- * editor loses focus, and when the playing track changes. Shows nothing
- * while nothing plays.
+ * the side panel and the full-screen player. Saves when the editor loses
+ * focus, and when the playing track changes. Shows nothing while nothing
+ * plays.
  */
 export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
   const { onPlayFrom, track } = useAudio();

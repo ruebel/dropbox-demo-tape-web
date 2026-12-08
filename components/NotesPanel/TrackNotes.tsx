@@ -6,7 +6,7 @@ import { TrackNotesEditor } from "./TrackNotesEditor";
 import styles from "./notesPanel.module.css";
 
 /**
- * The Track tab: the playing track's name and its note or lyrics. The
+ * The playing track's name and its note or lyrics, for the side panel. The
  * playing track can come from another playlist than the page.
  */
 export function TrackNotes() {
@@ -18,9 +18,9 @@ export function TrackNotes() {
   }
 
   return (
-    <div className={styles.tabContent}>
+    <div className={styles.trackContent}>
       <div>
-        <h2 className={styles.trackName}>{removeExtension(track.name)}</h2>
+        <h3 className={styles.trackName}>{removeExtension(track.name)}</h3>
         <div className={styles.playingFrom}>{playlist.data.title}</div>
       </div>
       <TrackNotesEditor mode={editorMode} />

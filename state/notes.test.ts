@@ -597,7 +597,6 @@ describe("notesSettingsAtom", () => {
     expect(createStore().get(notesSettingsAtom)).toEqual({
       editorMode: "preview",
       isPanelOpen: true,
-      panelTab: "playlist",
       panelWidth: 380,
       trackMode: "note",
     });

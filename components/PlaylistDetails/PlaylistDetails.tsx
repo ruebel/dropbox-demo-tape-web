@@ -69,7 +69,7 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
   // A click on a track's notes icon plays the track like a click on its
   // row, without pausing it when it already plays, and shows its notes
   function handleNotesClick(id: string) {
-    setNotesSettings({ isPanelOpen: true, panelTab: "track" });
+    setNotesSettings({ isPanelOpen: true });
     if (audioState === "playing" && id === track?.id) return;
     handleTrackClick(id);
   }

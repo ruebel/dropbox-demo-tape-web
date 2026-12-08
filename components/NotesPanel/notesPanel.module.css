@@ -56,7 +56,7 @@
   outline: none;
 }
 
-.tabs {
+.header {
   align-items: center;
   border-bottom: 1px solid var(--bg-highlight);
   display: flex;
@@ -64,32 +64,15 @@
   padding-right: var(--space-medium);
 }
 
-.tabList {
-  display: flex;
-}
-
-.tab {
-  border-bottom: 2px solid var(--transparent);
-  color: var(--muted);
+/* Matches the size of the controls next to it */
+.title {
+  color: var(--primary);
   font-size: var(--fs-sm);
+  font-weight: normal;
   padding: 12px 16px;
 }
 
-.tab:hover {
-  color: var(--primary);
-}
-
-.tab[aria-selected="true"] {
-  border-color: var(--highlight);
-  color: var(--primary);
-}
-
-.tab:focus-visible {
-  outline: var(--outline);
-  outline-offset: -4px;
-}
-
-.tabPanel {
+.body {
   overflow-y: auto;
   padding: var(--space-large);
 }
@@ -100,35 +83,18 @@
 }
 
 /* The Preview / Source control and the close button */
-.tabActions {
+.headerActions {
   align-items: center;
   display: flex;
   gap: var(--space-small);
 }
 
-.tabContent {
+.trackContent {
   display: grid;
   gap: var(--space-medium);
 }
 
-/* Playlist tab */
-
-/*
- * The same look as the folder path under each track in the track list. The
- * track rows are buttons, which get the browser's button font (Arial in
- * Chrome), so this names that font.
- */
-.path {
-  color: var(--muted);
-  font-family: Arial, sans-serif;
-  font-size: 11px;
-  line-height: 15px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Track tab */
+/* The playing track */
 
 .trackName {
   font-size: var(--fs-lg);
@@ -142,7 +108,7 @@
 
 /* Saving and its errors */
 
-/* A control (or the file path) with the saving spinner at its right end */
+/* A control with the saving spinner at its right end */
 .controlRow {
   align-items: center;
   display: flex;

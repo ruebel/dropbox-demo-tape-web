@@ -94,17 +94,12 @@ export type UserMap = Record<string, users.BasicAccount>;
 // How the side panel's editors show the notes: formatted, or as plain text
 export type NotesEditorMode = "preview" | "source";
 
-// The side panel's tabs: the playlist's whole notes file, or the playing
-// track's notes
-export type NotesPanelTab = "playlist" | "track";
-
-// What the Track tab shows for the playing track
+// Which of the playing track's texts the editor shows
 export type NotesTrackMode = "note" | "lyrics";
 
 export type NotesSettings = {
   editorMode: NotesEditorMode;
   isPanelOpen: boolean;
-  panelTab: NotesPanelTab;
   // The side panel's width in pixels, as the user last resized it
   panelWidth: number;
   trackMode: NotesTrackMode;

@@ -332,7 +332,6 @@ export const DEFAULT_PANEL_WIDTH = 380;
 const DEFAULT_SETTINGS: NotesSettings = {
   editorMode: "preview",
   isPanelOpen: true,
-  panelTab: "playlist",
   panelWidth: DEFAULT_PANEL_WIDTH,
   trackMode: "note",
 };
