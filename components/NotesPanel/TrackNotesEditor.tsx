@@ -50,6 +50,9 @@ const MODE_TEXT: Record<NotesTrackMode, { label: string; placeholder: string }> 
 };
 
 type TrackNotesEditorProps = {
+  // Stretches the Notes / Lyrics / Chords control across the row, with
+  // buttons tall enough to tap, for the full-screen view on phones
+  isFullWidth?: boolean;
   mode: NoteEditorMode;
   // The playlist the track is in
   playlistId: string;
@@ -64,7 +67,12 @@ type TrackNotesEditorProps = {
  * user has not seen, and the shown text counts as seen while the page is on
  * screen. Saves when the editor loses focus, and when the track changes.
  */
-export function TrackNotesEditor({ mode, playlistId, track }: TrackNotesEditorProps) {
+export function TrackNotesEditor({
+  isFullWidth = false,
+  mode,
+  playlistId,
+  track,
+}: TrackNotesEditorProps) {
   const { onPlayFrom } = useAudio();
   const trackTexts = useAtomValue(trackTextsAtom(playlistId));
   const [{ trackMode }, setSettings] = useAtom(notesSettingsAtom);
@@ -101,6 +109,7 @@ export function TrackNotesEditor({ mode, playlistId, track }: TrackNotesEditorPr
       <div className={styles.controlRow}>
         <SegmentedControl
           ariaLabel={`Show for ${trackName}`}
+          isFullWidth={isFullWidth}
           onChange={(value) => setSettings({ trackMode: value })}
           options={getModeOptions(unreadFields)}
           value={trackMode}

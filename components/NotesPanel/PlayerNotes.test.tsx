@@ -101,6 +101,16 @@ describe("PlayerNotes", () => {
     expect(document.activeElement).toBe(screen.getByRole("dialog"));
   });
 
+  it("stretches the Notes / Lyrics / Chords control across the screen", () => {
+    const store = makeStore();
+    renderNotes(store);
+
+    fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+
+    const control = screen.getByRole("group", { name: "Show for Intro" });
+    expect(control.className).toMatch("fullWidth");
+  });
+
   it("opens the lyrics on a full screen", () => {
     const store = makeStore();
     renderNotes(store);
