@@ -1,4 +1,4 @@
-import { getFolderMembers } from "@/api/sharing";
+import { getFolderMembers } from "@/services/sharing";
 import { logError } from "@/hooks/useErrorTracking";
 import { dbxAtom } from "@/state/dropbox";
 import { playlistAtom } from "@/state/playlists";

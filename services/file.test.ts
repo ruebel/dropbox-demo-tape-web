@@ -1,7 +1,7 @@
 import { Dropbox } from "dropbox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getThumbnails, uploadFile } from "@/api/file";
+import { getThumbnails, uploadFile } from "@/services/file";
 
 const filesUpload = vi.fn();
 const dbx = { filesUpload } as unknown as Dropbox;

@@ -1,4 +1,4 @@
-import { searchFiles } from "@/api/file";
+import { searchFiles } from "@/services/file";
 import { logError } from "@/hooks/useErrorTracking";
 import { mapWithConcurrency, withRetry } from "@/utils/async";
 import { DEMO_FILE_EXT } from "@/utils/constants";

@@ -3,8 +3,8 @@ import { DropboxResponseError } from "dropbox";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { uploadFile } from "@/api/file";
-import { getTrackLink } from "@/api/track";
+import { uploadFile } from "@/services/file";
+import { getTrackLink } from "@/services/track";
 import { Audio } from "@/components/Audio";
 import {
   audioPostionAtom,
@@ -29,8 +29,8 @@ import {
 } from "@/utils/mediaSession";
 import { FileMeta, Playlist, PlaylistData } from "@/utils/types";
 
-vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
-vi.mock("@/api/track", () => ({ getTrackLink: vi.fn() }));
+vi.mock("@/services/file", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/services/track", () => ({ getTrackLink: vi.fn() }));
 vi.mock("@/hooks/useErrorTracking", () => ({ logError: vi.fn() }));
 vi.mock("@/utils/mediaSession", () => ({
   clearMediaSession: vi.fn(),

@@ -3,8 +3,8 @@ import { createStore, Provider } from "jotai";
 import { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { uploadFile } from "@/api/file";
-import { listFolderAudioFiles } from "@/api/folder";
+import { uploadFile } from "@/services/file";
+import { listFolderAudioFiles } from "@/services/folder";
 import { EditableTrack } from "@/components/EditPlaylist/EditableTrack";
 import { EditPlaylist } from "@/components/EditPlaylist/EditPlaylist";
 import type { EditableTrackList } from "@/components/EditPlaylist/EditableTrackList";
@@ -24,8 +24,8 @@ const trackList = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
-vi.mock("@/api/folder", () => ({
+vi.mock("@/services/file", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/services/folder", () => ({
   listFolderAudioFiles: vi.fn(),
   watchFolder: vi.fn(),
 }));

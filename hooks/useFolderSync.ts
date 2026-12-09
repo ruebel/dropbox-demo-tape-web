@@ -1,4 +1,4 @@
-import { watchFolder } from "@/api/folder";
+import { watchFolder } from "@/services/folder";
 import { dbxAtom, isAuthenticatedAtom } from "@/state/dropbox";
 import { playlistAtom, syncFolderPlaylistAtom } from "@/state/playlists";
 import { isPathNotFoundError } from "@/utils/error";

@@ -5,7 +5,7 @@ import {
   downloadPlaylist,
   downloadPlaylists,
   searchPlaylistFiles,
-} from "@/api/playlists";
+} from "@/services/playlists";
 import { logError } from "@/hooks/useErrorTracking";
 import { FileMeta } from "@/utils/types";
 

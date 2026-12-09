@@ -1,7 +1,7 @@
 import { Dropbox, DropboxResponseError } from "dropbox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { deleteNotes, downloadNotes } from "@/api/notes";
+import { deleteNotes, downloadNotes } from "@/services/notes";
 
 const filesDownload = vi.fn();
 const filesDeleteV2 = vi.fn();

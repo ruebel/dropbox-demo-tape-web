@@ -1,4 +1,4 @@
-import { searchFiles } from "@/api/file";
+import { searchFiles } from "@/services/file";
 import { isPathNotFoundError } from "@/utils/error";
 import { getExtension, removeExtension } from "@/utils/file";
 import { FileMeta, PlaylistTrack } from "@/utils/types";

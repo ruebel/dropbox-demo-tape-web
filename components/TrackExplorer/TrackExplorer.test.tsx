@@ -13,7 +13,7 @@ const explorer = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/services/file", () => ({ uploadFile: vi.fn() }));
 // Not under test, and they need Dropbox
 vi.mock("@/components/PlaylistHeader/PlaylistHeader", () => ({
   PlaylistHeader: () => null,

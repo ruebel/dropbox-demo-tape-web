@@ -2,9 +2,9 @@ import { DropboxResponseError, users } from "dropbox";
 import { createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { uploadFile } from "@/api/file";
-import { deleteNotes, downloadNotes } from "@/api/notes";
-import { downloadPlaylist } from "@/api/playlists";
+import { uploadFile } from "@/services/file";
+import { deleteNotes, downloadNotes } from "@/services/notes";
+import { downloadPlaylist } from "@/services/playlists";
 import { logError } from "@/hooks/useErrorTracking";
 import { playlistAtom, playlistsAtom } from "@/state/playlists";
 import {
@@ -23,9 +23,9 @@ import {
 import { currentUserAtom } from "@/state/users";
 import { Playlist, PlaylistData, PlaylistTrack, TrackNotes } from "@/utils/types";
 
-vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
-vi.mock("@/api/notes", () => ({ deleteNotes: vi.fn(), downloadNotes: vi.fn() }));
-vi.mock("@/api/playlists", () => ({
+vi.mock("@/services/file", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/services/notes", () => ({ deleteNotes: vi.fn(), downloadNotes: vi.fn() }));
+vi.mock("@/services/playlists", () => ({
   downloadPlaylist: vi.fn(),
   downloadPlaylists: vi.fn(),
   searchPlaylistFiles: vi.fn(),

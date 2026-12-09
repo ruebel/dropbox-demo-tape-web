@@ -1,7 +1,7 @@
 import { Dropbox } from "dropbox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getFolderMembers } from "@/api/sharing";
+import { getFolderMembers } from "@/services/sharing";
 
 const sharingListFolderMembers = vi.fn();
 const sharingListFolderMembersContinue = vi.fn();

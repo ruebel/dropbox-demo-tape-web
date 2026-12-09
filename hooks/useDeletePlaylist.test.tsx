@@ -4,14 +4,14 @@ import { createStore, Provider } from "jotai";
 import { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { deleteNotes } from "@/api/notes";
+import { deleteNotes } from "@/services/notes";
 import { useDeletePlaylist } from "@/hooks/useDeletePlaylist";
 import { logError } from "@/hooks/useErrorTracking";
 import { dbxAtom } from "@/state/dropbox";
 import { playlistsAtom } from "@/state/playlists";
 import { Playlist } from "@/utils/types";
 
-vi.mock("@/api/notes", () => ({ deleteNotes: vi.fn() }));
+vi.mock("@/services/notes", () => ({ deleteNotes: vi.fn() }));
 vi.mock("@/hooks/useErrorTracking", () => ({ logError: vi.fn() }));
 
 const filesDelete = vi.fn();

@@ -4,12 +4,12 @@ import { createStore, Provider } from "jotai";
 import { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getThumbnails } from "@/api/file";
+import { getThumbnails } from "@/services/file";
 import { useThumbnails } from "@/hooks/useThumbnails";
 import { dbxAtom } from "@/state/dropbox";
 import { EnhancedFileMeta } from "@/utils/types";
 
-vi.mock("@/api/file", () => ({ getThumbnails: vi.fn() }));
+vi.mock("@/services/file", () => ({ getThumbnails: vi.fn() }));
 
 const dbx = {} as Dropbox;
 

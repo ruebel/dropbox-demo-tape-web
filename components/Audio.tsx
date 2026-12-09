@@ -1,6 +1,6 @@
 "use client";
 
-import { getTrackLink } from "@/api/track";
+import { getTrackLink } from "@/services/track";
 import { useAudio } from "@/hooks/useAudio";
 import { logError } from "@/hooks/useErrorTracking";
 import {

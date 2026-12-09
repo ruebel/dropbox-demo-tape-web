@@ -2,14 +2,14 @@ import { DropboxResponseError, users } from "dropbox";
 import { createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getFolderMembers } from "@/api/sharing";
+import { getFolderMembers } from "@/services/sharing";
 import { logError } from "@/hooks/useErrorTracking";
 import { loadFolderMembersAtom, playlistPeopleAtom } from "@/state/people";
 import { playlistsAtom } from "@/state/playlists";
 import { usersAtom } from "@/state/users";
 import { Playlist } from "@/utils/types";
 
-vi.mock("@/api/sharing", () => ({ getFolderMembers: vi.fn() }));
+vi.mock("@/services/sharing", () => ({ getFolderMembers: vi.fn() }));
 vi.mock("@/hooks/useErrorTracking", () => ({ logError: vi.fn() }));
 
 const ID = "id:demos";

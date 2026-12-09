@@ -1,10 +1,10 @@
-import { uploadFile } from "@/api/file";
-import { getFolder, listFolderAudioFiles } from "@/api/folder";
+import { uploadFile } from "@/services/file";
+import { getFolder, listFolderAudioFiles } from "@/services/folder";
 import {
   downloadPlaylist,
   downloadPlaylists,
   searchPlaylistFiles,
-} from "@/api/playlists";
+} from "@/services/playlists";
 import { logError } from "@/hooks/useErrorTracking";
 import { dbxAtom, isAuthenticatedAtom, rootStorageAtom } from "@/state/dropbox";
 import { getUnknownUsersAtom } from "@/state/users";

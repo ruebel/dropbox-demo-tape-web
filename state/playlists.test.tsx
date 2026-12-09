@@ -4,13 +4,13 @@ import { createStore, Provider, useAtomValue } from "jotai";
 import { StrictMode, Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { uploadFile } from "@/api/file";
-import { getFolder, listFolderAudioFiles } from "@/api/folder";
+import { uploadFile } from "@/services/file";
+import { getFolder, listFolderAudioFiles } from "@/services/folder";
 import {
   downloadPlaylist,
   downloadPlaylists,
   searchPlaylistFiles,
-} from "@/api/playlists";
+} from "@/services/playlists";
 import { useCacheSync } from "@/hooks/useCacheSync";
 import { logError } from "@/hooks/useErrorTracking";
 import { dbxAtom, isAuthenticatedAtom } from "@/state/dropbox";
@@ -29,17 +29,17 @@ import {
 import { transformFile } from "@/utils/file";
 import { FileMeta, Playlist, PlaylistTrack } from "@/utils/types";
 
-vi.mock("@/api/playlists", () => ({
+vi.mock("@/services/playlists", () => ({
   downloadPlaylist: vi.fn(),
   downloadPlaylists: vi.fn(),
   searchPlaylistFiles: vi.fn(),
 }));
-vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
-vi.mock("@/api/folder", () => ({
+vi.mock("@/services/file", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/services/folder", () => ({
   getFolder: vi.fn(),
   listFolderAudioFiles: vi.fn(),
 }));
-vi.mock("@/api/user", () => ({ getUsers: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/services/user", () => ({ getUsers: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/hooks/useErrorTracking", () => ({ logError: vi.fn() }));
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
