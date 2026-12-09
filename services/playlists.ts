@@ -1,4 +1,4 @@
-import { searchFiles } from "@/api/file";
+import { searchFiles } from "@/services/file";
 import { logError } from "@/hooks/useErrorTracking";
 import { mapWithConcurrency, withRetry } from "@/utils/async";
 import { DEMO_FILE_EXT } from "@/utils/constants";
@@ -41,16 +41,8 @@ export async function downloadPlaylists(
   // Convert blobs to JSON
   const playlists = await Promise.all(
     rawFiles.map(async (r) => {
-      const { fileBlob, ...meta } = r.result;
-
       try {
-        if (!fileBlob) {
-          throw new Error(`No file content for ${meta.path_display}`);
-        }
-
-        const data = JSON.parse(await fileBlob.text());
-        // Download results are always files but come back without a ".tag"
-        return { data, meta: transformFile({ ...meta, ".tag": "file" }) };
+        return await readPlaylist(r.result);
       } catch (e: Error | unknown) {
         // We hit an error parsing a file so log the error
         logError(e as Error);
@@ -61,4 +53,32 @@ export async function downloadPlaylists(
   );
 
   return playlists.filter(Boolean) as Playlist[];
+}
+
+/**
+ * Downloads one playlist file by its id ("id:abc") or path. Throws when the
+ * file is gone or is not a valid playlist.
+ */
+export async function downloadPlaylist(
+  dbx: Dropbox,
+  idOrPath: string
+): Promise<Playlist> {
+  const { result } = await dbx.filesDownload({ path: idOrPath });
+  return readPlaylist(result);
+}
+
+type DownloadResult = Awaited<ReturnType<Dropbox["filesDownload"]>>["result"];
+
+/**
+ * Parses a downloaded playlist file. Throws when it has no content or is not
+ * JSON.
+ */
+async function readPlaylist({ fileBlob, ...meta }: DownloadResult): Promise<Playlist> {
+  if (!fileBlob) {
+    throw new Error(`No file content for ${meta.path_display}`);
+  }
+
+  const data = JSON.parse(await fileBlob.text());
+  // Download results are always files but come back without a ".tag"
+  return { data, meta: transformFile({ ...meta, ".tag": "file" }) };
 }

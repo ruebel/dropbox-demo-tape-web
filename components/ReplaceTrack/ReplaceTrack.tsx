@@ -1,4 +1,4 @@
-import { findFilesByName } from "@/api/track";
+import { findFilesByName } from "@/services/track";
 import { ButtonLink } from "@/components/ButtonLink/ButtonLink";
 import { ConfirmationButton } from "@/components/ConfirmationButton/ConfirmationButton";
 import { logError } from "@/hooks/useErrorTracking";

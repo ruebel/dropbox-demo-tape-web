@@ -15,7 +15,7 @@ import { playlistsAtom } from "@/state/playlists";
 import { transformFile } from "@/utils/file";
 import { AudioState, FileMeta, Playlist } from "@/utils/types";
 
-vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/services/file", () => ({ uploadFile: vi.fn() }));
 
 function file(path: string) {
   return {

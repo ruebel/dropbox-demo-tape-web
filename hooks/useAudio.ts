@@ -9,6 +9,7 @@ import {
   startAtAtom,
 } from "@/state/audio";
 import { playlistAtom, updatePlaylistTrackAtom } from "@/state/playlists";
+import { trackStartsAtom } from "@/state/selection";
 import { updateTrackMeta } from "@/utils/file";
 import { FileMeta, PlaylistTrack, TrackErrorCode } from "@/utils/types";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
@@ -45,6 +46,8 @@ export function useAudio() {
     // track instead of going back.
     store.set(audioPostionAtom, 0);
     store.set(startAtAtom, null);
+    // The notes panel follows playback again once it reaches a selected track
+    store.set(trackStartsAtom, { playlistId, trackId });
     setAudioState("loading");
   }
 

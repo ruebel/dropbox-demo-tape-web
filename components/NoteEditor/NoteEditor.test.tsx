@@ -1,3 +1,10 @@
+import {
+  acceptCompletion,
+  closeCompletion,
+  completionStatus,
+  currentCompletions,
+} from "@codemirror/autocomplete";
+import { deleteCharBackward } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +21,19 @@ function typeAtEnd(view: EditorView, text: string) {
   act(() => {
     const end = view.state.doc.length;
     view.dispatch({ changes: { from: end, insert: text }, userEvent: "input.type" });
+  });
+}
+
+// Types at the end of the text and leaves the cursor after it, for the "@"
+// menu, which reads the text before the cursor
+function typeWithCursor(view: EditorView, text: string) {
+  act(() => {
+    const end = view.state.doc.length;
+    view.dispatch({
+      changes: { from: end, insert: text },
+      selection: { anchor: end + text.length },
+      userEvent: "input.type",
+    });
   });
 }
 
@@ -173,6 +193,120 @@ describe("NoteEditor", () => {
     expect(container.querySelector(".cm-content")?.textContent).toBe("bold");
   });
 
+  describe("tags", () => {
+    const SAM = "dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc";
+    const TAG = `@[Sam Lee](${SAM})`;
+
+    it("shows a tag as a chip with the person's name", () => {
+      const { container } = render(<NoteEditor ariaLabel="Note" value={`Ask ${TAG}`} />);
+
+      const chip = container.querySelector(".cm-lp-mention") as HTMLElement;
+      expect(chip.textContent).toBe("@Sam Lee");
+      expect(chip.classList.contains("cm-lp-mentionMe")).toBe(false);
+      expect(container.querySelector(".cm-content")?.textContent).toBe("Ask @Sam Lee");
+    });
+
+    it("highlights a tag of the current user", () => {
+      const { container, rerender } = render(
+        <NoteEditor ariaLabel="Note" value={TAG} />
+      );
+
+      rerender(<NoteEditor ariaLabel="Note" currentAccountId={SAM} value={TAG} />);
+
+      const chip = container.querySelector(".cm-lp-mention") as HTMLElement;
+      expect(chip.classList.contains("cm-lp-mentionMe")).toBe(true);
+    });
+
+    it("removes the whole tag with one Backspace", () => {
+      const onChange = vi.fn();
+      const { container } = render(
+        <NoteEditor ariaLabel="Note" onChange={onChange} value={`Ask ${TAG}`} />
+      );
+      const view = getView(container);
+
+      act(() => {
+        view.dispatch({ selection: { anchor: view.state.doc.length } });
+        deleteCharBackward(view);
+      });
+
+      expect(onChange).toHaveBeenCalledWith("Ask ");
+    });
+
+    it("shows the token as it is in source mode", () => {
+      const { container } = render(
+        <NoteEditor ariaLabel="Note" mode="source" value={TAG} />
+      );
+
+      expect(container.querySelector(".cm-lp-mention")).toBeNull();
+      expect(container.querySelector(".cm-content")?.textContent).toBe(TAG);
+    });
+
+    describe("the @ menu", () => {
+      const PEOPLE = [
+        { accountId: SAM, name: "Sam Lee" },
+        { accountId: "dbid:alex", name: "Alex" },
+      ];
+
+      it("puts in a tag for the person the user picks", async () => {
+        const onChange = vi.fn();
+        const { container } = render(
+          <NoteEditor ariaLabel="Note" onChange={onChange} people={PEOPLE} value="Ask " />
+        );
+        const view = getView(container);
+        view.focus();
+
+        typeWithCursor(view, "@sa");
+        await waitFor(() => {
+          expect(currentCompletions(view.state).map((option) => option.label)).toEqual([
+            "Sam Lee",
+          ]);
+        });
+        // The menu ignores a pick for a moment after it opens, so a fast
+        // Enter does not pick by mistake
+        await waitFor(() => {
+          let isPicked = false;
+          act(() => {
+            isPicked = acceptCompletion(view);
+          });
+          expect(isPicked).toBe(true);
+        });
+
+        expect(onChange).toHaveBeenLastCalledWith(`Ask ${TAG} `);
+      });
+
+      it("closes with Escape without changing the text", async () => {
+        const { container } = render(
+          <NoteEditor ariaLabel="Note" people={PEOPLE} value="" />
+        );
+        const view = getView(container);
+        view.focus();
+
+        typeWithCursor(view, "@");
+        await waitFor(() => expect(completionStatus(view.state)).toBe("active"));
+        act(() => {
+          closeCompletion(view);
+        });
+
+        expect(completionStatus(view.state)).toBeNull();
+        expect(view.state.doc.toString()).toBe("@");
+      });
+
+      it("opens nothing in chords mode", async () => {
+        const { container } = render(
+          <NoteEditor ariaLabel="Chords" mode="plain" people={PEOPLE} value="" />
+        );
+        const view = getView(container);
+        view.focus();
+
+        typeWithCursor(view, "@");
+        // The menu waits a moment after typing before it opens
+        await new Promise((resolve) => setTimeout(resolve, 150));
+
+        expect(completionStatus(view.state)).toBeNull();
+      });
+    });
+  });
+
   it("does not let the user edit a read-only editor", () => {
     const { container } = render(
       <NoteEditor ariaLabel="Note" readOnly={true} value="A" />
@@ -216,20 +350,6 @@ describe("NoteEditor", () => {
     expect(getView(container).state.doc.toString()).toBe("- [ ] Fix the click");
   });
 
-  it("labels a track comment for a track not in the playlist", () => {
-    const { container } = render(
-      <NoteEditor
-        ariaLabel="Notes file"
-        tracks={[{ id: "id:other", name: "Other.mp3" }]}
-        value={"## Old Take\n<!-- track: id:gone -->\nKept"}
-      />
-    );
-
-    expect(container.querySelector(".cm-lp-trackLabel")?.textContent).toBe(
-      "Not in this playlist"
-    );
-  });
-
   describe("timestamps", () => {
     function clickTimestamp(container: HTMLElement, text: string) {
       const timestamp = [...container.querySelectorAll(".cm-lp-time")].find(
@@ -252,24 +372,8 @@ describe("NoteEditor", () => {
 
       clickTimestamp(container, "1:20");
 
-      expect(onTimestampClick).toHaveBeenCalledWith(80_000, null);
+      expect(onTimestampClick).toHaveBeenCalledWith(80_000);
       expect(getView(container).hasFocus).toBe(false);
-    });
-
-    it("reports the track whose section has the timestamp", () => {
-      const onTimestampClick = vi.fn();
-      const { container } = render(
-        <NoteEditor
-          ariaLabel="Notes file"
-          onTimestampClick={onTimestampClick}
-          tracks={[{ id: "id:intro", name: "Intro.mp3" }]}
-          value={"## Intro\n<!-- track: id:intro -->\nThe click at 0:04"}
-        />
-      );
-
-      clickTimestamp(container, "0:04");
-
-      expect(onTimestampClick).toHaveBeenCalledWith(4_000, "id:intro");
     });
 
     it("calls the latest onTimestampClick after a rerender", () => {
@@ -283,7 +387,7 @@ describe("NoteEditor", () => {
       clickTimestamp(container, "1:20");
 
       expect(first).not.toHaveBeenCalled();
-      expect(second).toHaveBeenCalledWith(80_000, null);
+      expect(second).toHaveBeenCalledWith(80_000);
     });
 
     it("leaves timestamps as text without onTimestampClick or in source mode", () => {
@@ -296,6 +400,62 @@ describe("NoteEditor", () => {
         <NoteEditor ariaLabel="Note" mode="source" onTimestampClick={vi.fn()} value="At 1:20" />
       );
       expect(container.querySelector(".cm-lp-time")).toBeNull();
+    });
+  });
+
+  describe("plain mode", () => {
+    const CHORDS = "G       C      **D**\nAmazing grace at 1:20";
+
+    it("shows the text as it is, in a monospace font, without wrapping lines", () => {
+      const { container } = render(<NoteEditor ariaLabel="Chords" mode="plain" value={CHORDS} />);
+
+      const editor = container.querySelector(".cm-editor") as HTMLElement;
+      expect(editor.classList.contains("cm-plain")).toBe(true);
+      expect(getView(container).state.doc.toString()).toBe(CHORDS);
+      expect(container.querySelector(".cm-content")?.textContent).toContain("**D**");
+      expect(container.querySelector(".cm-lineWrapping")).toBeNull();
+    });
+
+    it("does not color markdown, which source mode does", () => {
+      const { container, rerender } = render(
+        <NoteEditor ariaLabel="Chords" mode="plain" value="# G" />
+      );
+
+      expect(container.querySelector(".cm-line span")).toBeNull();
+
+      rerender(<NoteEditor ariaLabel="Chords" mode="source" value="# G" />);
+
+      expect(container.querySelector(".cm-line span")).toBeTruthy();
+    });
+
+    it("makes timestamps clickable", () => {
+      const onTimestampClick = vi.fn();
+      const { container } = render(
+        <NoteEditor
+          ariaLabel="Chords"
+          mode="plain"
+          onTimestampClick={onTimestampClick}
+          value={CHORDS}
+        />
+      );
+
+      const timestamp = container.querySelector(".cm-lp-time") as HTMLElement;
+      act(() => {
+        timestamp.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      });
+
+      expect(onTimestampClick).toHaveBeenCalledWith(80_000);
+    });
+
+    it("wraps lines again when it changes to preview", () => {
+      const { container, rerender } = render(
+        <NoteEditor ariaLabel="Chords" mode="plain" value={CHORDS} />
+      );
+
+      rerender(<NoteEditor ariaLabel="Chords" mode="preview" value={CHORDS} />);
+
+      expect(container.querySelector(".cm-lineWrapping")).toBeTruthy();
+      expect(container.querySelector(".cm-plain")).toBeNull();
     });
   });
 });

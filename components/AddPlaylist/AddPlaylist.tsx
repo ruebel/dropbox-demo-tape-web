@@ -6,8 +6,8 @@ import { TextInput } from "@/components/TextInput/TextInput";
 import { DEMO_FILE_EXT, HOME } from "@/utils/constants";
 import { useState } from "react";
 
-import { uploadFile } from "@/api/file";
-import { getFolder } from "@/api/folder";
+import { uploadFile } from "@/services/file";
+import { getFolder } from "@/services/folder";
 import { Explorer } from "@/components/Explorer/Explorer";
 import { Typeahead } from "@/components/Typeahead/Typeahead";
 import { dbxAtom } from "@/state/dropbox";

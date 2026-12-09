@@ -1,4 +1,4 @@
-import { getUsers } from "@/api/user";
+import { getUsers } from "@/services/user";
 import { dbxAtom, rootStorageAtom } from "@/state/dropbox";
 import { UserMap } from "@/utils/types";
 import { users } from "dropbox";

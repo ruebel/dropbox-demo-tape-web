@@ -1,28 +1,31 @@
 import { Progress } from "@/components/Progress/Progress";
-import { NotesState } from "@/state/notes";
+import { playlistAtom } from "@/state/playlists";
+import { trackNotesStateAtom } from "@/state/trackNotes";
+import { useAtomValue } from "jotai";
 import { ReactNode } from "react";
 import styles from "./notesPanel.module.css";
 
 type NotesStatusProps = {
-  // Shown once the notes are loaded
+  // Shown once the notes are in the playlist
   children: ReactNode;
-  state: NotesState;
+  playlistId: string;
 };
 
 /**
- * Shows a progress bar while the notes load, a message when they could not
- * load, and the children once they are loaded
+ * Shows the children, except for a playlist whose notes are still in an
+ * old notes file: a progress bar while the refresh moves them into the
+ * playlist, and a message when it could not
  */
-export function NotesStatus({ children, state }: NotesStatusProps) {
-  if (state.status === "error") {
-    return (
-      <p className={styles.message} role="alert">
-        Couldn&apos;t load the notes. Check your connection.
-      </p>
-    );
-  }
+export function NotesStatus({ children, playlistId }: NotesStatusProps) {
+  const hasNotesFile = !!useAtomValue(playlistAtom(playlistId))?.data.notes;
+  const { isRefreshing } = useAtomValue(trackNotesStateAtom(playlistId));
 
-  if (state.status !== "ready") return <Progress />;
+  if (!hasNotesFile) return children;
+  if (isRefreshing) return <Progress />;
 
-  return children;
+  return (
+    <p className={styles.message} role="alert">
+      Couldn&apos;t load the notes. Check your connection.
+    </p>
+  );
 }

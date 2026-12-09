@@ -9,7 +9,7 @@ import { mergeEditedOrder, mergeEditedTracks } from "@/utils/playlist";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useRef, useState } from "react";
 
-import { listFolderAudioFiles } from "@/api/folder";
+import { listFolderAudioFiles } from "@/services/folder";
 import { EditableTrackList } from "@/components/EditPlaylist/EditableTrackList";
 import { LoadedPlaylist } from "@/components/LoadedPlaylist/LoadedPlaylist";
 import { PathText } from "@/components/PathText/PathText";

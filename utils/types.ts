@@ -51,14 +51,36 @@ export type PlaylistNotes = {
   path: string;
 };
 
+// The texts a track can have
+export type TrackNoteField = "note" | "lyrics" | "chords";
+
+// One text of a track, and the last save that changed it
+export type NoteEntry = {
+  text: string;
+  // When the text last changed, as an ISO time. Also the entry's version:
+  // the app compares it for equality only, never as a time.
+  updatedAt: string;
+  // The Dropbox account id of the person who last changed the text
+  updatedBy: string;
+};
+
+export type TrackNotes = Partial<Record<TrackNoteField, NoteEntry>>;
+
 export type PlaylistData = {
   artist: string;
   // Set for a folder playlist, whose tracks come from this folder
   folder?: PlaylistFolder;
   image?: EnhancedFileMeta | undefined;
-  // Set once the playlist has a notes file
+  // The markdown notes file, set once the playlist has one. `trackNotes`
+  // replaces it.
   notes?: PlaylistNotes;
+  // Which entries each person saw: by account id, then by entry key (see
+  // getEntryKey), the `updatedAt` of the entry when they saw it
+  readBy?: Record<string, Record<string, string>>;
   title: string;
+  // Each track's texts, by track id. Notes of a track that left the
+  // playlist stay, so they come back with the track.
+  trackNotes?: Record<string, TrackNotes>;
   tracks: PlaylistTrack[];
 };
 
@@ -69,20 +91,18 @@ export type Playlist = {
 
 export type UserMap = Record<string, users.BasicAccount>;
 
+// A person who can be tagged in a note
+export type Person = { accountId: string; name: string };
+
 // How the side panel's editors show the notes: formatted, or as plain text
 export type NotesEditorMode = "preview" | "source";
 
-// The side panel's tabs: the playlist's whole notes file, or the playing
-// track's notes
-export type NotesPanelTab = "playlist" | "track";
-
-// What the Track tab shows for the playing track
-export type NotesTrackMode = "note" | "lyrics";
+// Which of the playing track's texts the editor shows
+export type NotesTrackMode = TrackNoteField;
 
 export type NotesSettings = {
   editorMode: NotesEditorMode;
   isPanelOpen: boolean;
-  panelTab: NotesPanelTab;
   // The side panel's width in pixels, as the user last resized it
   panelWidth: number;
   trackMode: NotesTrackMode;

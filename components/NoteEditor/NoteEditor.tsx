@@ -3,61 +3,59 @@
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { Annotation, Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderText } from "@codemirror/view";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { getLineChanges, mergeLines } from "@/utils/lineMerge";
-import { TrackRef } from "@/utils/trackNotes";
+import { Person } from "@/utils/types";
 import {
+  currentAccountFacet,
   livePreview,
   TimestampOptions,
   timestampsFacet,
-  trackIdsFacet,
+  timestampsOnly,
 } from "./livePreview";
 import { markdownLanguage } from "./markdown";
-import { noteEditorTheme, sourceMode } from "./theme";
+import { mentionMenu, peopleFacet } from "./mentionMenu";
+import { markdownHighlighting, noteEditorTheme, plainModeClass, sourceMode } from "./theme";
 
-export type NoteEditorMode = "preview" | "source";
+// "preview" and "source" edit markdown. "plain" edits text that is not
+// markdown, such as chords, where the spaces line chords up over words.
+export type NoteEditorMode = "preview" | "source" | "plain";
 
 type NoteEditorProps = {
   // The editor's name for screen readers, such as "Note for Intro"
   ariaLabel: string;
   className?: string;
+  // The current user's account id. In preview, their tags are highlighted.
+  currentAccountId?: string;
   // "preview" hides markdown marks except on the cursor's line. "source"
-  // shows the text as it is.
+  // shows the text as it is. "plain" shows the text as it is in a
+  // monospace font, without markdown colors, and scrolls long lines
+  // sideways instead of wrapping them. Timestamps can be clicked in
+  // "preview" and "plain".
   mode?: NoteEditorMode;
   onBlur?: (text: string) => void;
   onChange?: (text: string) => void;
   onFocus?: () => void;
-  // Makes timestamps such as "1:20" clickable in preview. Gets the time and,
-  // with `tracks`, the track whose section the timestamp is in.
-  onTimestampClick?: (ms: number, trackId: string | null) => void;
+  // Makes timestamps such as "1:20" clickable in preview and plain mode.
+  // Gets the time.
+  onTimestampClick?: (ms: number) => void;
+  // The people that typing "@" lists, in preview and source mode
+  people?: readonly Person[];
   placeholder?: string;
   readOnly?: boolean;
-  // The playlist's tracks, for a text with a section per track. In preview,
-  // a track comment for any other track gets a "Not in this playlist" label,
-  // and only timestamps in these tracks' sections can be clicked. Without
-  // it, every track comment is hidden, and every timestamp can be clicked.
-  tracks?: TrackRef[];
   value: string;
 };
-
-function getTrackIds(tracks: TrackRef[] | undefined) {
-  return tracks ? new Set(tracks.map((track) => track.id)) : null;
-}
 
 /**
  * The timestamp settings for the editor. The click goes to the latest
  * onTimestampClick, so a new callback does not change the settings.
  */
-function getTimestampOptions(
-  propsRef: { current: Pick<NoteEditorProps, "onTimestampClick"> },
-  tracks: TrackRef[] | undefined
-): TimestampOptions | null {
+function getTimestampOptions(propsRef: {
+  current: Pick<NoteEditorProps, "onTimestampClick">;
+}): TimestampOptions | null {
   if (!propsRef.current.onTimestampClick) return null;
-  return {
-    onClick: (ms, trackId) => propsRef.current.onTimestampClick?.(ms, trackId),
-    tracks: tracks ?? null,
-  };
+  return { onClick: (ms) => propsRef.current.onTimestampClick?.(ms) };
 }
 
 // Marks a change that came from the `value` prop, so it is not reported back
@@ -99,12 +97,24 @@ function syncWithValue(view: EditorView, value: string, previous?: string) {
   });
 }
 
+// The same empty list each render, so the editor keeps its settings
+const NO_PEOPLE: readonly Person[] = [];
+
 function modeExtension(mode: NoteEditorMode) {
-  return mode === "source" ? sourceMode : livePreview;
+  if (mode === "plain") return [plainModeClass, timestampsOnly];
+
+  return [
+    markdownLanguage,
+    markdownHighlighting,
+    EditorView.lineWrapping,
+    mentionMenu,
+    mode === "source" ? sourceMode : livePreview,
+  ];
 }
 
 /**
- * A markdown editor for a note or lyrics, with Obsidian-style live preview.
+ * A markdown editor for a note or lyrics, with Obsidian-style live preview,
+ * or a plain text editor for chords.
  * It edits the text itself, so a save changes only what the user typed.
  * A new `value` replaces the text unless the editor has focus, so an update
  * from elsewhere does not move the cursor while the user types.
@@ -112,14 +122,15 @@ function modeExtension(mode: NoteEditorMode) {
 export function NoteEditor({
   ariaLabel,
   className,
+  currentAccountId,
   mode = "preview",
   onBlur,
   onChange,
   onFocus,
   onTimestampClick,
+  people = NO_PEOPLE,
   placeholder = "",
   readOnly = false,
-  tracks,
   value,
 }: NoteEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -128,39 +139,41 @@ export function NoteEditor({
   // so it changes without making a new editor
   const [compartments] = useState(() => ({
     ariaLabel: new Compartment(),
+    currentAccount: new Compartment(),
     mode: new Compartment(),
+    people: new Compartment(),
     placeholder: new Compartment(),
     readOnly: new Compartment(),
     timestamps: new Compartment(),
-    trackIds: new Compartment(),
   }));
-  const trackIds = useMemo(() => getTrackIds(tracks), [tracks]);
   const hasTimestamps = !!onTimestampClick;
   // The latest props, for the editor's listeners and its first state
   const propsRef = useRef({
     ariaLabel,
+    currentAccountId,
     mode,
     onBlur,
     onChange,
     onFocus,
     onTimestampClick,
+    people,
     placeholder,
     readOnly,
-    tracks,
     value,
   });
 
   useEffect(() => {
     propsRef.current = {
       ariaLabel,
+      currentAccountId,
       mode,
       onBlur,
       onChange,
       onFocus,
       onTimestampClick,
+      people,
       placeholder,
       readOnly,
-      tracks,
       value,
     };
   });
@@ -174,18 +187,19 @@ export function NoteEditor({
         extensions: [
           history(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
-          markdownLanguage,
           noteEditorTheme,
-          EditorView.lineWrapping,
           compartments.mode.of(modeExtension(props.mode)),
           compartments.readOnly.of(EditorView.editable.of(!props.readOnly)),
           compartments.placeholder.of(placeholderText(props.placeholder)),
           compartments.ariaLabel.of(
             EditorView.contentAttributes.of({ "aria-label": props.ariaLabel })
           ),
-          compartments.trackIds.of(trackIdsFacet.of(getTrackIds(props.tracks))),
+          compartments.currentAccount.of(
+            currentAccountFacet.of(props.currentAccountId ?? null)
+          ),
+          compartments.people.of(peopleFacet.of(props.people)),
           compartments.timestamps.of(
-            timestampsFacet.of(getTimestampOptions(propsRef, props.tracks))
+            timestampsFacet.of(getTimestampOptions(propsRef))
           ),
           EditorView.updateListener.of((update) => {
             const { onBlur, onChange, onFocus } = propsRef.current;
@@ -258,18 +272,26 @@ export function NoteEditor({
 
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: compartments.trackIds.reconfigure(trackIdsFacet.of(trackIds)),
+      effects: compartments.currentAccount.reconfigure(
+        currentAccountFacet.of(currentAccountId ?? null)
+      ),
     });
-  }, [compartments, trackIds]);
+  }, [compartments, currentAccountId]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: compartments.people.reconfigure(peopleFacet.of(people)),
+    });
+  }, [compartments, people]);
 
   useEffect(() => {
     // Runs after the first effect, so propsRef has the latest onTimestampClick
     viewRef.current?.dispatch({
       effects: compartments.timestamps.reconfigure(
-        timestampsFacet.of(getTimestampOptions(propsRef, tracks))
+        timestampsFacet.of(getTimestampOptions(propsRef))
       ),
     });
-  }, [compartments, hasTimestamps, tracks]);
+  }, [compartments, hasTimestamps]);
 
   return <div className={className} ref={containerRef} />;
 }

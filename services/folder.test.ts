@@ -1,7 +1,7 @@
 import { Dropbox, DropboxResponseError } from "dropbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getFolder, listFolderAudioFiles, watchFolder } from "@/api/folder";
+import { getFolder, listFolderAudioFiles, watchFolder } from "@/services/folder";
 
 const filesGetMetadata = vi.fn();
 const filesListFolder = vi.fn();

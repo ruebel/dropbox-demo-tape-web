@@ -3,18 +3,18 @@ import { createStore, Provider } from "jotai";
 import { StrictMode, Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { downloadPlaylists, searchPlaylistFiles } from "@/api/playlists";
+import { downloadPlaylists, searchPlaylistFiles } from "@/services/playlists";
 import { Playlists } from "@/components/Playlists/Playlists";
 import { useCacheSync } from "@/hooks/useCacheSync";
 import { isAuthenticatedAtom } from "@/state/dropbox";
 import { transformFile } from "@/utils/file";
 import { FileMeta, Playlist } from "@/utils/types";
 
-vi.mock("@/api/playlists", () => ({
+vi.mock("@/services/playlists", () => ({
   downloadPlaylists: vi.fn(),
   searchPlaylistFiles: vi.fn(),
 }));
-vi.mock("@/api/user", () => ({ getUsers: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/services/user", () => ({ getUsers: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/hooks/useErrorTracking", () => ({ logError: vi.fn() }));
 
 const ERROR_HEADING = "Couldn't load your playlists";

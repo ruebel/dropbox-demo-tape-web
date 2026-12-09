@@ -169,13 +169,17 @@ describe("Track", () => {
   });
 
   it.each([
-    { hasLyrics: false, hasNote: true, kind: "notes" },
-    { hasLyrics: true, hasNote: false, kind: "lyrics" },
-    { hasLyrics: true, hasNote: true, kind: "notes and lyrics" },
-  ])("marks a track that has $kind", ({ hasLyrics, hasNote, kind }) => {
+    { hasChords: false, hasLyrics: false, hasNote: true, kind: "notes" },
+    { hasChords: false, hasLyrics: true, hasNote: false, kind: "lyrics" },
+    { hasChords: true, hasLyrics: false, hasNote: false, kind: "chords" },
+    { hasChords: false, hasLyrics: true, hasNote: true, kind: "notes and lyrics" },
+    { hasChords: true, hasLyrics: true, hasNote: false, kind: "lyrics and chords" },
+    { hasChords: true, hasLyrics: true, hasNote: true, kind: "notes, lyrics, and chords" },
+  ])("marks a track that has $kind", ({ hasChords, hasLyrics, hasNote, kind }) => {
     render(
       <Provider store={createStore()}>
         <Track
+          hasChords={hasChords}
           hasLyrics={hasLyrics}
           hasNote={hasNote}
           index={1}
@@ -195,6 +199,43 @@ describe("Track", () => {
     expect(icon?.querySelector("[role=tooltip]")?.parentElement?.getAttribute("aria-hidden")).toBe(
       "true"
     );
+  });
+
+  it("colors the notes icon and lists the unread changes, one per line", () => {
+    const changes = [
+      "Chords updated by Alex Kim on Dec 9",
+      "Notes updated by Sam Lee on Dec 7",
+    ];
+    render(
+      <Provider store={createStore()}>
+        <Track
+          hasNote={true}
+          index={1}
+          onClick={() => {}}
+          track={makeTrack()}
+          unreadChanges={changes}
+        />
+      </Provider>
+    );
+
+    const icon = screen.getByRole("button").querySelector("[class*=notesIcon]");
+    expect(icon?.className).toContain("notesIconUnread");
+    const lines = icon?.querySelectorAll("[role=tooltip] [class*=tooltipLine]") ?? [];
+    expect([...lines].map((line) => line.textContent)).toEqual(changes);
+    expect(icon?.querySelector("[class*=visuallyHidden]")?.textContent).toBe(
+      ", Chords updated by Alex Kim on Dec 9; Notes updated by Sam Lee on Dec 7"
+    );
+  });
+
+  it("does not color the notes icon without unread changes", () => {
+    render(
+      <Provider store={createStore()}>
+        <Track hasNote={true} index={1} onClick={() => {}} track={makeTrack()} />
+      </Provider>
+    );
+
+    const icon = screen.getByRole("button").querySelector("[class*=notesIcon]");
+    expect(icon?.className).not.toContain("notesIconUnread");
   });
 
   it("calls onNotesClick, not onClick, for a click on the notes icon", () => {
@@ -243,5 +284,65 @@ describe("Track", () => {
     renderTrack(makeTrack());
 
     expect(screen.getByRole("button").textContent).not.toContain("has notes");
+  });
+
+  describe("with onSelect, as on a desktop", () => {
+    function renderSelectable(isSelected = false) {
+      const handlers = { onClick: vi.fn(), onDoubleClick: vi.fn(), onSelect: vi.fn() };
+      render(
+        <Provider store={createStore()}>
+          <Track index={1} isSelected={isSelected} track={makeTrack()} {...handlers} />
+        </Provider>
+      );
+      return handlers;
+    }
+
+    it("selects the track on one click", () => {
+      const { onClick, onDoubleClick, onSelect } = renderSelectable();
+
+      fireEvent.click(screen.getByRole("button"), { detail: 1 });
+
+      expect(onSelect).toHaveBeenCalledWith("track-1");
+      expect(onClick).not.toHaveBeenCalled();
+      expect(onDoubleClick).not.toHaveBeenCalled();
+    });
+
+    it("calls onDoubleClick on the second click of a double click", () => {
+      const { onClick, onDoubleClick, onSelect } = renderSelectable();
+      const button = screen.getByRole("button");
+
+      fireEvent.click(button, { detail: 1 });
+      fireEvent.click(button, { detail: 2 });
+
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onDoubleClick).toHaveBeenCalledWith("track-1");
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it("plays or pauses for Enter or Space, which have no click count", () => {
+      const { onClick, onSelect } = renderSelectable();
+
+      fireEvent.click(screen.getByRole("button"), { detail: 0 });
+
+      expect(onClick).toHaveBeenCalledWith("track-1");
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("plays or pauses in one click on the play icon, without selecting", () => {
+      const { onClick, onSelect } = renderSelectable();
+      const playIcon = document.querySelector("[class*=numberHover]") as HTMLElement;
+
+      fireEvent.click(playIcon, { detail: 1 });
+      fireEvent.click(playIcon, { detail: 2 });
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("shows the selected track", () => {
+      renderSelectable(true);
+
+      expect(screen.getByRole("button").className).toMatch("trackSelected");
+    });
   });
 });

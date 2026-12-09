@@ -17,30 +17,47 @@ import { styleArray } from "@/utils/style";
 import { getMMSSFromMs } from "@/utils/time";
 import { formatRelative } from "date-fns/formatRelative";
 import { useAtomValue } from "jotai";
-import { useId } from "react";
+import { MouseEvent, useId } from "react";
 import styles from "./track.module.css";
 
 /**
- * What a track has, for its notes icon: "notes", "lyrics", "notes and
- * lyrics", or null for neither
+ * What a track has, for its notes icon, such as "notes", "lyrics and
+ * chords", or "notes, lyrics, and chords". Null for none.
  */
-function getNotesKind(hasNote: boolean, hasLyrics: boolean) {
-  if (hasNote && hasLyrics) return "notes and lyrics";
-  if (hasNote) return "notes";
-  if (hasLyrics) return "lyrics";
-  return null;
+function getNotesKind(hasNote: boolean, hasLyrics: boolean, hasChords: boolean) {
+  const kinds = [hasNote && "notes", hasLyrics && "lyrics", hasChords && "chords"].filter(
+    (kind): kind is string => !!kind
+  );
+  if (kinds.length < 3) return kinds.join(" and ") || null;
+  return `${kinds[0]}, ${kinds[1]}, and ${kinds[2]}`;
 }
 
 type TrackProps = {
   // The folder the track's file is in, shown under the title
   folder?: string;
-  // Show a notes icon after the name when the track has lyrics or a note
+  // Show a notes icon after the name when the track has a note, lyrics, or
+  // chords
+  hasChords?: boolean;
   hasLyrics?: boolean;
   hasNote?: boolean;
+  // Lines that say who changed which texts since the user saw them, such as
+  // "Notes updated by Sam Lee on Dec 9". The notes icon gets the accent
+  // color, and its hover text shows them.
+  unreadChanges?: string[];
   index: number;
+  // Shows the row as the selected track
+  isSelected?: boolean;
+  // Plays or pauses the track: for a key press (Enter or Space), a click on
+  // the play icon, and, without onSelect, any click
   onClick: (id: string) => void;
+  // Called for a double click on the row, with onSelect
+  onDoubleClick?: (id: string) => void;
   // Called instead of onClick for a click on the notes icon
   onNotesClick?: (id: string) => void;
+  // With it, one click on the row selects the track and a double click calls
+  // onDoubleClick, as on a desktop. Without it, a click plays or pauses, as
+  // on a phone.
+  onSelect?: (id: string) => void;
   // False when the error message is already shown next to the track
   showErrorTooltip?: boolean;
   track: PlaylistTrack;
@@ -48,13 +65,18 @@ type TrackProps = {
 
 export function Track({
   folder,
+  hasChords = false,
   hasLyrics = false,
   hasNote = false,
   index,
+  isSelected = false,
   onClick,
+  onDoubleClick,
   onNotesClick,
+  onSelect,
   showErrorTooltip = true,
   track,
+  unreadChanges = [],
 }: TrackProps) {
   const user = useAtomValue(userByIdAtom(getModifiedBy(track)));
   const playingTrackId = useAtomValue(playingTrackIdAtom);
@@ -69,7 +91,19 @@ export function Track({
   const error = track.error || sessionError;
   const hasErrorTooltip = !!error && showErrorTooltip;
   const notesTooltipId = useId();
-  const notesKind = getNotesKind(hasNote, hasLyrics);
+  const notesKind = getNotesKind(hasNote, hasLyrics, hasChords);
+  const hasUnread = unreadChanges.length > 0;
+
+  function handleClick(event: MouseEvent) {
+    // A key press has no click count, and plays or pauses
+    if (!onSelect || event.detail === 0) {
+      onClick(track.id);
+    } else if (event.detail === 1) {
+      onSelect(track.id);
+    } else if (event.detail === 2) {
+      onDoubleClick?.(track.id);
+    }
+  }
 
   return (
     <button
@@ -77,9 +111,10 @@ export function Track({
       className={styleArray([
         styles.track,
         isPlaying && styles.trackPlaying,
+        isSelected && styles.trackSelected,
         !!error && styles.trackError,
       ])}
-      onClick={() => onClick(track.id)}
+      onClick={handleClick}
     >
       <span className={styles.number}>
         {error ? (
@@ -92,8 +127,20 @@ export function Track({
             <span className={styles.numberResting}>
               {isSounding ? <HeadsetIcon size={20} /> : index}
             </span>
-            {/* Shown instead on hover and focus: what a click does */}
-            <span className={styles.numberHover}>
+            {/* Shown instead on hover and focus: what a click on it does */}
+            <span
+              className={styles.numberHover}
+              onClick={
+                onSelect &&
+                ((event) => {
+                  // Plays or pauses in one click, without selecting the row
+                  event.stopPropagation();
+                  // The second click of a double click would undo the first
+                  if (event.detail > 1) return;
+                  onClick(track.id);
+                })
+              }
+            >
               {isPlaying && audioState === "playing" ? (
                 <PauseIcon size={20} />
               ) : (
@@ -108,7 +155,7 @@ export function Track({
           <span className={styles.trackName}>{removeExtension(track.name)}</span>
           {notesKind && (
             <span
-              className={styles.notesIcon}
+              className={styleArray([styles.notesIcon, hasUnread && styles.notesIconUnread])}
               onClick={
                 onNotesClick &&
                 ((event) => {
@@ -119,10 +166,20 @@ export function Track({
               }
             >
               <NotesIcon size={16} />
-              <span className={styles.visuallyHidden}>, has {notesKind}</span>
+              <span className={styles.visuallyHidden}>
+                {hasUnread ? `, ${unreadChanges.join("; ")}` : `, has ${notesKind}`}
+              </span>
               {/* Shown on hover. Screen readers get the text above. */}
               <span aria-hidden="true">
-                <Tooltip id={notesTooltipId}>Track has {notesKind}</Tooltip>
+                <Tooltip id={notesTooltipId}>
+                  {hasUnread
+                    ? unreadChanges.map((line) => (
+                        <span className={styles.tooltipLine} key={line}>
+                          {line}
+                        </span>
+                      ))
+                    : `Track has ${notesKind}`}
+                </Tooltip>
               </span>
             </span>
           )}

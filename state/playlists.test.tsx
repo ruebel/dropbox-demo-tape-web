@@ -1,12 +1,16 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { Dropbox } from "dropbox";
+import { Dropbox, DropboxResponseError } from "dropbox";
 import { createStore, Provider, useAtomValue } from "jotai";
 import { StrictMode, Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { uploadFile } from "@/api/file";
-import { getFolder, listFolderAudioFiles } from "@/api/folder";
-import { downloadPlaylists, searchPlaylistFiles } from "@/api/playlists";
+import { uploadFile } from "@/services/file";
+import { getFolder, listFolderAudioFiles } from "@/services/folder";
+import {
+  downloadPlaylist,
+  downloadPlaylists,
+  searchPlaylistFiles,
+} from "@/services/playlists";
 import { useCacheSync } from "@/hooks/useCacheSync";
 import { logError } from "@/hooks/useErrorTracking";
 import { dbxAtom, isAuthenticatedAtom } from "@/state/dropbox";
@@ -17,6 +21,7 @@ import {
   playlistAtom,
   playlistSyncErrorAtom,
   playlistsAtom,
+  refreshPlaylistAtom,
   syncFolderPlaylistAtom,
   updatePlaylistAtom,
   updatePlaylistTrackAtom,
@@ -24,16 +29,17 @@ import {
 import { transformFile } from "@/utils/file";
 import { FileMeta, Playlist, PlaylistTrack } from "@/utils/types";
 
-vi.mock("@/api/playlists", () => ({
+vi.mock("@/services/playlists", () => ({
+  downloadPlaylist: vi.fn(),
   downloadPlaylists: vi.fn(),
   searchPlaylistFiles: vi.fn(),
 }));
-vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
-vi.mock("@/api/folder", () => ({
+vi.mock("@/services/file", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/services/folder", () => ({
   getFolder: vi.fn(),
   listFolderAudioFiles: vi.fn(),
 }));
-vi.mock("@/api/user", () => ({ getUsers: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/services/user", () => ({ getUsers: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/hooks/useErrorTracking", () => ({ logError: vi.fn() }));
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -385,6 +391,160 @@ describe("updatePlaylistTrackAtom", () => {
     const [, lastUpload] = vi.mocked(uploadFile).mock.calls[1];
     expect(lastUpload.title).toBe("Renamed");
     expect(lastUpload.tracks[0].duration).toBe(168);
+  });
+});
+
+describe("updatePlaylistAtom", () => {
+  const playlistFile = makeFile("a");
+  // Someone else's save of the same playlist
+  const theirFile = makeFile("a", "2");
+
+  function conflictError() {
+    return new DropboxResponseError(409, {}, { error_summary: "path/conflict/file/.." });
+  }
+
+  function makeStore() {
+    const store = createStore();
+    store.set(playlistsAtom, [makePlaylist(playlistFile)]);
+    return store;
+  }
+
+  function addArtist(store: Store) {
+    return store.set(updatePlaylistAtom, {
+      playlistId: playlistFile.id,
+      update: (p) => ({ ...p, data: { ...p.data, artist: "New Artist" } }),
+    });
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(uploadFile).mockImplementation(async () => theirFile);
+    vi.mocked(downloadPlaylist).mockImplementation(async () =>
+      makePlaylist(theirFile, "Their title")
+    );
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("saves with the revision it read", async () => {
+    const store = makeStore();
+
+    await addArtist(store);
+
+    expect(uploadFile).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ artist: "New Artist" }),
+      playlistFile.path_lower,
+      { rev: "1" }
+    );
+    expect(downloadPlaylist).not.toHaveBeenCalled();
+  });
+
+  it("applies the update to someone else's newer version after a conflict", async () => {
+    const store = makeStore();
+    vi.mocked(uploadFile).mockRejectedValueOnce(conflictError());
+
+    await addArtist(store);
+
+    expect(downloadPlaylist).toHaveBeenCalledWith(expect.anything(), playlistFile.id);
+    expect(uploadFile).toHaveBeenCalledTimes(2);
+    const [, data, , options] = vi.mocked(uploadFile).mock.calls[1];
+    expect(data).toMatchObject({ artist: "New Artist", title: "Their title" });
+    expect(options).toEqual({ rev: "2" });
+    expect(store.get(playlistsAtom)[0].data).toMatchObject({
+      artist: "New Artist",
+      title: "Their title",
+    });
+  });
+
+  it("keeps their version when the update changes nothing in it", async () => {
+    const store = makeStore();
+    vi.mocked(uploadFile).mockRejectedValueOnce(conflictError());
+
+    await store.set(updatePlaylistAtom, {
+      playlistId: playlistFile.id,
+      // Like a folder sync that finds their version already has the tracks
+      update: (p) =>
+        p.data.title === "Their title"
+          ? undefined
+          : { ...p, data: { ...p.data, tracks: [] } },
+    });
+
+    expect(uploadFile).toHaveBeenCalledTimes(1);
+    expect(store.get(playlistsAtom)[0].data.title).toBe("Their title");
+  });
+
+  it("gives up after three conflicts in a row", async () => {
+    const store = makeStore();
+    const error = conflictError();
+    vi.mocked(uploadFile).mockRejectedValue(error);
+
+    await expect(addArtist(store)).rejects.toBe(error);
+
+    expect(uploadFile).toHaveBeenCalledTimes(3);
+    expect(downloadPlaylist).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not download again after any other error", async () => {
+    const store = makeStore();
+    vi.mocked(uploadFile).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    await expect(addArtist(store)).rejects.toThrow("Failed to fetch");
+
+    expect(uploadFile).toHaveBeenCalledTimes(1);
+    expect(downloadPlaylist).not.toHaveBeenCalled();
+  });
+
+  it("fails when the newer version cannot be downloaded", async () => {
+    const store = makeStore();
+    vi.mocked(uploadFile).mockRejectedValueOnce(conflictError());
+    vi.mocked(downloadPlaylist).mockRejectedValueOnce(new Error("path/not_found"));
+
+    await expect(addArtist(store)).rejects.toThrow("path/not_found");
+
+    expect(uploadFile).toHaveBeenCalledTimes(1);
+    expect(store.get(playlistsAtom)[0].data.artist).toBe("Artist");
+  });
+});
+
+describe("refreshPlaylistAtom", () => {
+  const playlistFile = makeFile("a");
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("puts the downloaded playlist in the cache", async () => {
+    const store = createStore();
+    store.set(playlistsAtom, [makePlaylist(playlistFile)]);
+    vi.mocked(downloadPlaylist).mockResolvedValue(makePlaylist(makeFile("a", "2")));
+
+    const result = await store.set(refreshPlaylistAtom, playlistFile.id);
+
+    expect(downloadPlaylist).toHaveBeenCalledWith(expect.anything(), playlistFile.id);
+    expect(result.data.title).toBe("a r2");
+    expect(titles(store)).toEqual(["a r2"]);
+  });
+
+  it("keeps the cached playlist when a save changed it during the download", async () => {
+    const store = createStore();
+    store.set(playlistsAtom, [makePlaylist(playlistFile)]);
+    vi.mocked(downloadPlaylist).mockImplementation(async () => {
+      // A save finishes while the older version downloads
+      store.set(playlistsAtom, [makePlaylist(makeFile("a", "3"), "saved")]);
+      return makePlaylist(makeFile("a", "2"));
+    });
+
+    const result = await store.set(refreshPlaylistAtom, playlistFile.id);
+
+    expect(result.data.title).toBe("saved");
+    expect(titles(store)).toEqual(["saved"]);
   });
 });
 

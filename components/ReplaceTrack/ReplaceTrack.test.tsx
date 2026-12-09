@@ -2,15 +2,15 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { uploadFile } from "@/api/file";
-import { findFilesByName } from "@/api/track";
+import { uploadFile } from "@/services/file";
+import { findFilesByName } from "@/services/track";
 import { ReplaceTrack } from "@/components/ReplaceTrack/ReplaceTrack";
 import { playlistsAtom } from "@/state/playlists";
 import { transformFile } from "@/utils/file";
 import { FileMeta, Playlist, PlaylistTrack } from "@/utils/types";
 
-vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
-vi.mock("@/api/track", () => ({ findFilesByName: vi.fn() }));
+vi.mock("@/services/file", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/services/track", () => ({ findFilesByName: vi.fn() }));
 vi.mock("@/hooks/useErrorTracking", () => ({ logError: vi.fn() }));
 
 const SHARED_FOLDER = "12889118";

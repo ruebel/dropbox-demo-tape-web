@@ -26,6 +26,12 @@
   background-color: var(--bg-highlight);
 }
 
+/* The track the notes panel shows, after a click on it */
+.trackSelected,
+.trackSelected:hover {
+  background-color: #5eb1bf26;
+}
+
 .trackPlaying {
   color: var(--highlight);
 
@@ -123,6 +129,16 @@
   position: relative;
   /* Hidden even when a failed track's row shows its error Tooltip */
   --tooltip-display: none;
+}
+
+/* Someone else changed a text since the user saw it */
+.notesIconUnread {
+  color: var(--highlight);
+}
+
+/* One change per line in the Tooltip */
+.tooltipLine {
+  display: block;
 }
 
 /* Shows the Tooltip that says what the track has */

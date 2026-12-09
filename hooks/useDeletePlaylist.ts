@@ -1,4 +1,4 @@
-import { deleteNotes } from "@/api/notes";
+import { deleteNotes } from "@/services/notes";
 import { logError } from "@/hooks/useErrorTracking";
 import { dbxAtom } from "@/state/dropbox";
 import { playlistsAtom } from "@/state/playlists";

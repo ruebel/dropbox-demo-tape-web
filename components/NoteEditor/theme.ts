@@ -2,6 +2,8 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
+import { mentionTag } from "./markdown";
+
 const MONOSPACE = "ui-monospace, SFMono-Regular, Menlo, monospace";
 
 /**
@@ -23,6 +25,8 @@ const highlightStyle = HighlightStyle.define([
   { color: "var(--muted)", tag: tags.url },
   { color: "var(--highlight)", tag: tags.link },
   { color: "#6b7480", tag: tags.comment },
+  // A tag of a person in source mode. Preview shows a chip instead.
+  { color: "var(--highlight)", tag: mentionTag },
 ]);
 
 const editorTheme = EditorView.theme(
@@ -80,18 +84,37 @@ const editorTheme = EditorView.theme(
       letterSpacing: "0.06em",
       textTransform: "uppercase",
     },
-    // The line of a hidden track comment takes no space
-    ".cm-lp-collapsed": { fontSize: "0", lineHeight: "0" },
-    ".cm-lp-trackLabel": {
+    ".cm-lp-mention": {
       background: "var(--bg-highlight)",
-      borderRadius: "6px",
-      color: "var(--error)",
-      fontSize: "11px",
-      padding: "1px 6px",
+      borderRadius: "4px",
+      color: "var(--highlight)",
+      padding: "0 3px",
     },
+    // A tag of the current user
+    ".cm-lp-mentionMe": { background: "var(--highlight)", color: "var(--background)" },
+    // The "@" menu
+    ".cm-tooltip.cm-tooltip-autocomplete": {
+      background: "var(--background-light)",
+      border: "1px solid var(--disabled)",
+      borderRadius: "6px",
+      overflow: "hidden",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul": {
+      fontFamily: "inherit",
+      maxHeight: "12em",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > li": {
+      color: "var(--secondary)",
+      padding: "4px 10px",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": {
+      background: "var(--highlight-dark)",
+      color: "var(--primary)",
+    },
+    ".cm-completionMatchedText": { color: "var(--highlight)", textDecoration: "none" },
 
-    // Source mode: the text as it is, in a monospace font
-    "&.cm-source .cm-content": {
+    // Source and plain modes: the text as it is, in a monospace font
+    "&.cm-source .cm-content, &.cm-plain .cm-content": {
       fontFamily: MONOSPACE,
       fontSize: "12px",
       // Shows "<!--" as typed, not as an arrow
@@ -102,7 +125,13 @@ const editorTheme = EditorView.theme(
   { dark: true }
 );
 
-export const noteEditorTheme = [editorTheme, syntaxHighlighting(highlightStyle)];
+export const noteEditorTheme = editorTheme;
+
+// Colors the markdown marks and text, for preview and source mode
+export const markdownHighlighting = syntaxHighlighting(highlightStyle);
 
 // Marks the editor for the source mode styles above
 export const sourceMode = EditorView.editorAttributes.of({ class: "cm-source" });
+
+// Marks the editor for the plain mode styles above
+export const plainModeClass = EditorView.editorAttributes.of({ class: "cm-plain" });

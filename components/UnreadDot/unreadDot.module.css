@@ -1,0 +1,19 @@
+.dot {
+  background-color: var(--highlight);
+  border-radius: 50%;
+  display: inline-block;
+  height: 6px;
+  margin-left: 5px;
+  vertical-align: middle;
+  width: 6px;
+}
+
+/* Read by screen readers, not shown */
+.visuallyHidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}

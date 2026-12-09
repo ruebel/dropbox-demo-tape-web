@@ -1,4 +1,4 @@
-import { getThumbnails } from "@/api/file";
+import { getThumbnails } from "@/services/file";
 import { dbxAtom } from "@/state/dropbox";
 import { isImage } from "@/utils/file";
 import { EnhancedFileMeta } from "@/utils/types";

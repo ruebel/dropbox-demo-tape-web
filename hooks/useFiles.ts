@@ -1,4 +1,4 @@
-import { getFiles } from "@/api/file";
+import { getFiles } from "@/services/file";
 import { dbxAtom, isAuthenticatedAtom } from "@/state/dropbox";
 import { getUnknownUsersAtom, usersAtom } from "@/state/users";
 import {

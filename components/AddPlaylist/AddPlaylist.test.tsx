@@ -9,8 +9,8 @@ import { DropboxResponseError } from "dropbox";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { uploadFile } from "@/api/file";
-import { getFolder } from "@/api/folder";
+import { uploadFile } from "@/services/file";
+import { getFolder } from "@/services/folder";
 import { AddPlaylist } from "@/components/AddPlaylist/AddPlaylist";
 import { playlistsAtom } from "@/state/playlists";
 import { FileMeta, PlaylistData } from "@/utils/types";
@@ -24,8 +24,8 @@ const explorer = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
-vi.mock("@/api/folder", () => ({ getFolder: vi.fn() }));
+vi.mock("@/services/file", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/services/folder", () => ({ getFolder: vi.fn() }));
 // Needs Dropbox to list folders
 vi.mock("@/components/Explorer/Explorer", () => ({
   Explorer: ({

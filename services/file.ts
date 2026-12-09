@@ -41,7 +41,16 @@ type UploadOptions = {
   // False makes the upload fail with a path/conflict error when a file is
   // already at the path, so a new file cannot replace an existing one
   overwrite?: boolean;
+  // Saves only when the file is still at this revision. Fails with a
+  // path/conflict error when someone changed, moved, or deleted the file
+  // since. Takes the place of `overwrite`.
+  rev?: string;
 };
+
+function getWriteMode(overwrite: boolean, rev?: string): files.WriteMode {
+  if (rev) return { ".tag": "update", update: rev };
+  return { ".tag": overwrite ? "overwrite" : "add" };
+}
 
 /**
  * Upload a file to dropbox
@@ -50,7 +59,7 @@ export async function uploadFile(
   dbx: Dropbox,
   data: any,
   path: string,
-  { overwrite = true }: UploadOptions = {}
+  { overwrite = true, rev }: UploadOptions = {}
 ) {
   // Upload playlist to dropbox (dropbox will return new metadata)
   const { result } = await dbx.filesUpload({
@@ -58,14 +67,16 @@ export async function uploadFile(
     autorename: false,
     // File data to upload
     contents: JSON.stringify(data),
-    // Overwrite the previous version of the file, or only add a new file
-    mode: {
-      ".tag": overwrite ? "overwrite" : "add",
-    },
+    // Overwrite the previous version of the file, only add a new file, or
+    // only update the revision that was read
+    mode: getWriteMode(overwrite, rev),
     // Do not notify users of change
     mute: true,
     // Path to file in dropbox
     path,
+    // An update of an old revision fails, even when the file was deleted
+    // since
+    strict_conflict: Boolean(rev),
   });
 
   return result;

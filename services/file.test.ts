@@ -1,7 +1,7 @@
 import { Dropbox } from "dropbox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getThumbnails, uploadFile } from "@/api/file";
+import { getThumbnails, uploadFile } from "@/services/file";
 
 const filesUpload = vi.fn();
 const dbx = { filesUpload } as unknown as Dropbox;
@@ -34,6 +34,20 @@ describe("uploadFile", () => {
 
     expect(filesUpload).toHaveBeenCalledWith(
       expect.objectContaining({ autorename: false, mode: { ".tag": "add" } })
+    );
+  });
+
+  it("only updates the given revision, and fails for any other", async () => {
+    filesUpload.mockResolvedValue({ result: { id: "id:tape" } });
+
+    await uploadFile(dbx, {}, "/Demos/Tape.mix", { rev: "015abc" });
+
+    expect(filesUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        autorename: false,
+        mode: { ".tag": "update", update: "015abc" },
+        strict_conflict: true,
+      })
     );
   });
 });

@@ -1,7 +1,7 @@
 import { Dropbox, DropboxResponseError } from "dropbox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { findFilesByName, getTrackLink } from "@/api/track";
+import { findFilesByName, getTrackLink } from "@/services/track";
 import { FileMeta, PlaylistTrack } from "@/utils/types";
 
 const filesGetTemporaryLink = vi.fn();

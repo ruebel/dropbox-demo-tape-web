@@ -1,17 +1,22 @@
-import { uploadFile } from "@/api/file";
-import { getFolder, listFolderAudioFiles } from "@/api/folder";
-import { downloadPlaylists, searchPlaylistFiles } from "@/api/playlists";
+import { uploadFile } from "@/services/file";
+import { getFolder, listFolderAudioFiles } from "@/services/folder";
+import {
+  downloadPlaylist,
+  downloadPlaylists,
+  searchPlaylistFiles,
+} from "@/services/playlists";
 import { logError } from "@/hooks/useErrorTracking";
 import { dbxAtom, isAuthenticatedAtom, rootStorageAtom } from "@/state/dropbox";
 import { getUnknownUsersAtom } from "@/state/users";
 import { atomWithRefresh } from "@/utils/atomWithRefresh";
+import { isPathConflictError } from "@/utils/error";
 import { getModifiedUsersFromEntries } from "@/utils/file";
 import { reconcileFolderTracks } from "@/utils/folderSync";
 import { replaceItemAtIndex } from "@/utils/list";
 import { loadable } from "@/utils/loadable";
 import { planPlaylistSync } from "@/utils/playlistSync";
 import { Playlist, PlaylistSortType, PlaylistTrack } from "@/utils/types";
-import { atom } from "jotai";
+import { atom, Getter, Setter } from "jotai";
 import { atomEffect } from "jotai-effect";
 import { atomFamily } from "jotai-family";
 
@@ -101,6 +106,8 @@ export const playlistAtom = atomFamily((id: string | null) =>
   atom(
     (get) =>
       id ? get(playlistsAtom).find((p) => p.meta.id === id) || null : null,
+    // Saves the playlist. Fails with a path/conflict error when someone
+    // changed the file since `playlist.meta.rev` was read.
     async (get, set, playlist: Playlist) => {
       const dbx = get(dbxAtom);
 
@@ -108,29 +115,54 @@ export const playlistAtom = atomFamily((id: string | null) =>
       const meta = await uploadFile(
         dbx,
         playlist.data,
-        playlist.meta.path_lower as string
+        playlist.meta.path_lower as string,
+        { rev: playlist.meta.rev }
       );
 
       // Create new playlist shape with updated meta
-      const newPlaylist = { ...playlist, meta } as Playlist;
-
-      // Read the list after the upload, so a save to another playlist that
-      // finished in the meantime is kept
-      const playlists = get(playlistsAtom);
-      const index = playlists.findIndex((p) => p.meta.id === playlist.meta.id);
-      const newPlaylists = [...playlists];
-      if (index > -1) {
-        // Updating an existing playlis
-        newPlaylists[index] = newPlaylist;
-      } else {
-        // Creating a new playlist
-        newPlaylists.push(newPlaylist);
-      }
-
-      set(playlistsAtom, newPlaylists);
+      setCachedPlaylist(get, set, { ...playlist, meta } as Playlist);
     }
   )
 );
+
+/**
+ * Puts a playlist in the local cache, in place of the cached one with the
+ * same id, or at the end. Reads the list when it runs, so a save to another
+ * playlist that finished in the meantime is kept.
+ */
+function setCachedPlaylist(get: Getter, set: Setter, playlist: Playlist) {
+  const playlists = get(playlistsAtom);
+  const index = playlists.findIndex((p) => p.meta.id === playlist.meta.id);
+  const newPlaylists = [...playlists];
+  if (index > -1) {
+    newPlaylists[index] = playlist;
+  } else {
+    newPlaylists.push(playlist);
+  }
+
+  set(playlistsAtom, newPlaylists);
+}
+
+/**
+ * Downloads a playlist again and puts it in the local cache, to get changes
+ * someone else saved since the last sync. Keeps the cached playlist when a
+ * save changed it during the download, because the download can be older.
+ * Returns the cached playlist. Throws when the download fails.
+ */
+export const refreshPlaylistAtom = atom(null, async (get, set, playlistId: string) => {
+  const revAtStart = get(playlistAtom(playlistId))?.meta.rev;
+  const latest = await downloadPlaylist(get(dbxAtom), playlistId);
+
+  const cached = get(playlistAtom(playlistId));
+  if (cached && cached.meta.rev !== revAtStart) return cached;
+
+  setCachedPlaylist(get, set, latest);
+  return latest;
+});
+
+// How many times a save tries in all when someone else keeps changing the
+// playlist file
+const MAX_SAVE_ATTEMPTS = 3;
 
 type PlaylistUpdate = {
   playlistId: string;
@@ -145,6 +177,11 @@ const playlistSaveQueuesAtom = atom(() => new Map<string, Promise<void>>());
  * Updates a playlist and saves it. Saves to the same playlist run one at a
  * time, and each one applies its update to the latest saved playlist, so two
  * updates close together cannot overwrite each other.
+ *
+ * When someone else changed the file since it was read, downloads their
+ * version, puts it in the cache, and applies the update to it again, up to
+ * MAX_SAVE_ATTEMPTS saves in all. So `update` can run more than once, each
+ * time on a newer playlist.
  */
 export const updatePlaylistAtom = atom(
   null,
@@ -156,13 +193,25 @@ export const updatePlaylistAtom = atom(
       // A failed save must not block the saves queued after it
       .catch(() => {})
       .then(async () => {
-        const playlist = get(playlistAtom(playlistId));
-        if (!playlist) return;
+        for (let attempt = 1; ; attempt++) {
+          const playlist = get(playlistAtom(playlistId));
+          if (!playlist) return;
 
-        const updatedPlaylist = update(playlist);
-        if (!updatedPlaylist) return;
+          const updatedPlaylist = update(playlist);
+          if (!updatedPlaylist) return;
 
-        await set(playlistAtom(playlistId), updatedPlaylist);
+          try {
+            await set(playlistAtom(playlistId), updatedPlaylist);
+            return;
+          } catch (error) {
+            if (!isPathConflictError(error) || attempt === MAX_SAVE_ATTEMPTS) {
+              throw error;
+            }
+          }
+
+          const latest = await downloadPlaylist(get(dbxAtom), playlistId);
+          setCachedPlaylist(get, set, latest);
+        }
       });
 
     queues.set(playlistId, save);

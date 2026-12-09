@@ -2,48 +2,52 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { atom, createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AUTO_SAVE_DELAY_MS, useAutoSaveNotes } from "@/hooks/useAutoSaveNotes";
-import { notesStateAtom, NotesState } from "@/state/notes";
+import {
+  AUTO_SAVE_DELAY_MS,
+  SEEN_SAVE_DELAY_MS,
+  useAutoSaveNotes,
+} from "@/hooks/useAutoSaveNotes";
+import { NoteDraft, trackNotesStateAtom } from "@/state/trackNotes";
 
 const { saved } = vi.hoisted(() => ({ saved: [] as string[] }));
 
-// Records the saves, and marks the notes saved like a save that worked
-vi.mock("@/state/notes", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/state/notes")>();
+// Records the saves, and clears the drafts and marks like a save that worked
+vi.mock("@/state/trackNotes", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/state/trackNotes")>();
   return {
     ...original,
-    saveNotesAtom: atom(null, (get, set, playlistId: string) => {
+    saveTrackNotesAtom: atom(null, (_get, set, playlistId: string) => {
       saved.push(playlistId);
-      const stateAtom = original.notesStateAtom(playlistId);
-      set(stateAtom, { ...get(stateAtom), savedText: get(stateAtom).text });
+      set(original.trackNotesStateAtom(playlistId), (state) => ({
+        ...state,
+        drafts: {},
+        seen: {},
+      }));
     }),
   };
 });
 
-function readyState(text: string): NotesState {
-  return {
-    conflict: null,
-    error: null,
-    file: { id: "id:notes", path: "/Band/Demos.md", rev: "r1" },
-    isSaving: false,
-    savedText: text,
-    status: "ready",
-    text,
-  };
-}
-
 function renderAutoSave(playlistIds: string[]) {
   const store = createStore();
-  for (const id of ["id:demos", "id:other"]) {
-    store.set(notesStateAtom(id), readyState("Saved"));
-  }
   const result = renderHook(() => useAutoSaveNotes(playlistIds), {
     wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
   });
-  // An edit, the way the editor makes one
-  const edit = (id: string, text: string) =>
-    act(() => store.set(notesStateAtom(id), (state) => ({ ...state, text })));
-  return { ...result, edit, store };
+  // An edit, the way the editor makes one. Empty text is an edit that goes
+  // back to the saved text, which leaves no draft.
+  const edit = (id: string, text: string) => {
+    const draft: NoteDraft = { base: "", field: "note", text, trackId: "id:intro" };
+    const drafts: Record<string, NoteDraft> = text ? { "id:intro:note": draft } : {};
+    act(() => store.set(trackNotesStateAtom(id), (state) => ({ ...state, drafts })));
+  };
+  // A text the user saw, the way the editor marks one
+  const see = (id: string, key: string) =>
+    act(() =>
+      store.set(trackNotesStateAtom(id), (state) => ({
+        ...state,
+        seen: { ...state.seen, [key]: "2026-12-01T10:00:00.000Z" },
+      }))
+    );
+  return { ...result, edit, see, store };
 }
 
 function setVisibility(state: DocumentVisibilityState) {
@@ -84,7 +88,7 @@ describe("useAutoSaveNotes", () => {
     const { edit } = renderAutoSave(["id:demos"]);
 
     edit("id:demos", "Saved, and");
-    edit("id:demos", "Saved");
+    edit("id:demos", "");
     act(() => vi.advanceTimersByTime(AUTO_SAVE_DELAY_MS));
 
     expect(saved).toEqual([]);
@@ -96,7 +100,7 @@ describe("useAutoSaveNotes", () => {
     edit("id:demos", "Saved, and");
     act(() => vi.advanceTimersByTime(AUTO_SAVE_DELAY_MS - 1));
     act(() =>
-      store.set(notesStateAtom("id:demos"), (state) => ({ ...state, isSaving: true }))
+      store.set(trackNotesStateAtom("id:demos"), (state) => ({ ...state, isSaving: true }))
     );
     act(() => vi.advanceTimersByTime(1));
 
@@ -137,6 +141,60 @@ describe("useAutoSaveNotes", () => {
     setVisibility("visible");
 
     expect(saved).toEqual([]);
+  });
+
+  it("saves read marks 10 seconds after the first one", () => {
+    const { see } = renderAutoSave(["id:demos"]);
+
+    see("id:demos", "id:intro:note");
+    act(() => vi.advanceTimersByTime(SEEN_SAVE_DELAY_MS - 1000));
+    // A later mark does not restart the wait
+    see("id:demos", "id:intro:lyrics");
+    act(() => vi.advanceTimersByTime(999));
+
+    expect(saved).toEqual([]);
+
+    act(() => vi.advanceTimersByTime(1));
+
+    expect(saved).toEqual(["id:demos"]);
+  });
+
+  it("saves read marks with an edit that saves first", () => {
+    const { edit, see } = renderAutoSave(["id:demos"]);
+
+    see("id:demos", "id:intro:note");
+    edit("id:demos", "Louder.");
+    act(() => vi.advanceTimersByTime(AUTO_SAVE_DELAY_MS));
+
+    expect(saved).toEqual(["id:demos"]);
+
+    act(() => vi.advanceTimersByTime(SEEN_SAVE_DELAY_MS));
+
+    expect(saved).toEqual(["id:demos"]);
+  });
+
+  it("waits for read marks again when an edit goes back to the saved text", () => {
+    const { edit, see } = renderAutoSave(["id:demos"]);
+
+    see("id:demos", "id:intro:note");
+    edit("id:demos", "Louder.");
+    edit("id:demos", "");
+    act(() => vi.advanceTimersByTime(SEEN_SAVE_DELAY_MS - 1));
+
+    expect(saved).toEqual([]);
+
+    act(() => vi.advanceTimersByTime(1));
+
+    expect(saved).toEqual(["id:demos"]);
+  });
+
+  it("saves read marks at once when the page is hidden", () => {
+    const { see } = renderAutoSave(["id:demos"]);
+    see("id:demos", "id:intro:note");
+
+    setVisibility("hidden");
+
+    expect(saved).toEqual(["id:demos"]);
   });
 
   it("stops saving once it is removed", () => {

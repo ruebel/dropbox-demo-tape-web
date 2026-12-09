@@ -9,8 +9,8 @@ import {
   WidgetType,
 } from "@codemirror/view";
 
+import { readMentionAt } from "@/utils/mentions";
 import { findTimestamps } from "@/utils/timestamps";
-import { getTrackIdFromLine, getTrackSections, TrackRef } from "@/utils/trackNotes";
 
 /*
  * Live preview, like Obsidian's: markdown marks ("**", "## ", "[](url)") are
@@ -19,25 +19,9 @@ import { getTrackIdFromLine, getTrackSections, TrackRef } from "@/utils/trackNot
  * cursor, so the whole text shows formatted.
  */
 
-/**
- * The ids of the playlist's tracks. In preview, a track comment whose id is
- * not here gets a "Not in this playlist" label. Null hides every track
- * comment.
- */
-export const trackIdsFacet = Facet.define<
-  ReadonlySet<string> | null,
-  ReadonlySet<string> | null
->({
-  combine: (values) => (values.length ? values[values.length - 1] : null),
-});
-
 export type TimestampOptions = {
-  // Called for a click on a timestamp, with its time, and with `tracks`, the
-  // track whose section it is in
-  onClick: (ms: number, trackId: string | null) => void;
-  // Only timestamps in these tracks' sections can be clicked. Null makes
-  // every timestamp clickable.
-  tracks: TrackRef[] | null;
+  // Called for a click on a timestamp, with its time
+  onClick: (ms: number) => void;
 };
 
 /**
@@ -51,6 +35,13 @@ export const timestampsFacet = Facet.define<
   combine: (values) => (values.length ? values[values.length - 1] : null),
 });
 
+/**
+ * The current user's account id. In preview, their tags are highlighted.
+ */
+export const currentAccountFacet = Facet.define<string | null, string | null>({
+  combine: (values) => (values.length ? values[values.length - 1] : null),
+});
+
 // Syntax nodes whose text is not prose, so a time in them is not a timestamp
 const NOT_PROSE = new Set([
   "CodeBlock",
@@ -58,6 +49,7 @@ const NOT_PROSE = new Set([
   "FencedCode",
   "HTMLBlock",
   "InlineCode",
+  "Mention",
   "URL",
 ]);
 
@@ -84,7 +76,6 @@ function addTimestamps(
   if (!options) return;
 
   const { doc } = state;
-  const sections = options.tracks && getTrackSections(doc.toString(), options.tracks);
 
   for (let pos = from; pos <= to; ) {
     const line = doc.lineAt(pos);
@@ -95,15 +86,9 @@ function addTimestamps(
       const start = line.from + timestamp.from;
       if (!isInProse(state, start)) continue;
 
-      const section = sections?.find((s) => s.from <= start && start < s.to);
-      if (sections && !section) continue;
-
       decorations.push(
         Decoration.mark({
-          attributes: {
-            "data-ms": String(timestamp.ms),
-            ...(section && { "data-track-id": section.trackId }),
-          },
+          attributes: { "data-ms": String(timestamp.ms) },
           class: "cm-lp-time",
         }).range(start, line.from + timestamp.to)
       );
@@ -148,24 +133,57 @@ export class CheckboxWidget extends WidgetType {
   }
 }
 
-class LabelWidget extends WidgetType {
-  constructor(readonly label: string) {
+export class MentionWidget extends WidgetType {
+  constructor(
+    readonly name: string,
+    readonly isCurrentUser: boolean
+  ) {
     super();
   }
 
-  eq(other: LabelWidget) {
-    return other.label === this.label;
+  eq(other: MentionWidget) {
+    return other.name === this.name && other.isCurrentUser === this.isCurrentUser;
   }
 
   toDOM() {
-    const label = document.createElement("span");
-    label.className = "cm-lp-trackLabel";
-    label.textContent = this.label;
-    return label;
+    const chip = document.createElement("span");
+    chip.className = this.isCurrentUser ? "cm-lp-mention cm-lp-mentionMe" : "cm-lp-mention";
+    chip.textContent = `@${this.name}`;
+    return chip;
   }
 }
 
-export const NOT_IN_PLAYLIST = "Not in this playlist";
+/**
+ * Shows each tag of a person in `ranges` as a chip with their name. Unlike
+ * other marks, a tag stays a chip on the cursor's line, because its account
+ * id means nothing to the reader.
+ */
+export function buildMentionDecorations(
+  state: EditorState,
+  ranges: readonly { from: number; to: number }[]
+): DecorationSet {
+  const currentAccountId = state.facet(currentAccountFacet);
+  const decorations: Range<Decoration>[] = [];
+
+  for (const { from, to } of ranges) {
+    syntaxTree(state).iterate({
+      from,
+      to,
+      enter(node) {
+        if (node.name !== "Mention") return;
+        const mention = readMentionAt(state.doc.sliceString(node.from, node.to), 0);
+        if (!mention) return;
+        decorations.push(
+          Decoration.replace({
+            widget: new MentionWidget(mention.name, mention.accountId === currentAccountId),
+          }).range(node.from, node.to)
+        );
+      },
+    });
+  }
+
+  return Decoration.set(decorations, true);
+}
 
 type PreviewOptions = {
   // Line numbers with the cursor, whose marks stay visible
@@ -195,7 +213,6 @@ export function buildPreviewDecorations(
   { activeLines, ranges }: PreviewOptions
 ): DecorationSet {
   const { doc } = state;
-  const trackIds = state.facet(trackIdsFacet);
   const decorations: Range<Decoration>[] = [];
 
   const hide = (from: number, to: number) => {
@@ -301,25 +318,6 @@ export function buildPreviewDecorations(
             }
             break;
           }
-          case "CommentBlock": {
-            // A track comment takes no space, like in Obsidian, unless its
-            // track is not in the playlist
-            if (isActive || doc.lineAt(node.to).number !== line.number) break;
-            const id = getTrackIdFromLine(line.text);
-            if (!id) break;
-
-            if (!trackIds || trackIds.has(id)) {
-              hide(line.from, line.to);
-              addLineClass(line.from, "cm-lp-collapsed");
-            } else {
-              decorations.push(
-                Decoration.replace({
-                  widget: new LabelWidget(NOT_IN_PLAYLIST),
-                }).range(line.from, line.to)
-              );
-            }
-            break;
-          }
         }
       },
     });
@@ -359,7 +357,6 @@ const livePreviewPlugin = ViewPlugin.fromClass(
         update.viewportChanged ||
         update.focusChanged ||
         syntaxTree(update.startState) !== syntaxTree(update.state) ||
-        update.startState.facet(trackIdsFacet) !== update.state.facet(trackIdsFacet) ||
         update.startState.facet(timestampsFacet) !== update.state.facet(timestampsFacet)
       ) {
         this.decorations = this.build(update.view);
@@ -374,6 +371,39 @@ const livePreviewPlugin = ViewPlugin.fromClass(
     }
   },
   { decorations: (plugin) => plugin.decorations }
+);
+
+/**
+ * The tag chips. Each chip is atomic: the cursor moves over it in one step,
+ * and one Backspace or Delete removes the whole tag.
+ */
+const mentionChips = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+
+    constructor(view: EditorView) {
+      this.decorations = buildMentionDecorations(view.state, view.visibleRanges);
+    }
+
+    update(update: ViewUpdate) {
+      if (
+        update.docChanged ||
+        update.viewportChanged ||
+        syntaxTree(update.startState) !== syntaxTree(update.state) ||
+        update.startState.facet(currentAccountFacet) !==
+          update.state.facet(currentAccountFacet)
+      ) {
+        this.decorations = buildMentionDecorations(update.state, update.view.visibleRanges);
+      }
+    }
+  },
+  {
+    decorations: (plugin) => plugin.decorations,
+    provide: (plugin) =>
+      EditorView.atomicRanges.of(
+        (view) => view.plugin(plugin)?.decorations ?? Decoration.none
+      ),
+  }
 );
 
 /**
@@ -407,12 +437,52 @@ const timestampClicks = EditorView.domEventHandlers({
     if (!options || !target || event.button !== 0) return false;
 
     event.preventDefault();
-    options.onClick(
-      Number(target.getAttribute("data-ms")),
-      target.getAttribute("data-track-id")
-    );
+    options.onClick(Number(target.getAttribute("data-ms")));
     return true;
   },
 });
 
-export const livePreview = [livePreviewPlugin, checkboxClicks, timestampClicks];
+export const livePreview = [
+  livePreviewPlugin,
+  mentionChips,
+  checkboxClicks,
+  timestampClicks,
+];
+
+/**
+ * Only the clickable timestamps, for text that is not markdown, such as
+ * chords. A timestamp on the cursor's line stays text, like in preview.
+ */
+const timestampsPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+
+    constructor(view: EditorView) {
+      this.decorations = this.build(view);
+    }
+
+    update(update: ViewUpdate) {
+      if (
+        update.docChanged ||
+        update.selectionSet ||
+        update.viewportChanged ||
+        update.focusChanged ||
+        update.startState.facet(timestampsFacet) !== update.state.facet(timestampsFacet)
+      ) {
+        this.decorations = this.build(update.view);
+      }
+    }
+
+    build(view: EditorView) {
+      const decorations: Range<Decoration>[] = [];
+      const activeLines = getActiveLines(view);
+      for (const range of view.visibleRanges) {
+        addTimestamps(view.state, decorations, range, activeLines);
+      }
+      return Decoration.set(decorations, true);
+    }
+  },
+  { decorations: (plugin) => plugin.decorations }
+);
+
+export const timestampsOnly = [timestampsPlugin, timestampClicks];

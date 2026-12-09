@@ -4,20 +4,20 @@ import { createStore, Provider } from "jotai";
 import { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { uploadFile } from "@/api/file";
-import { getFolder, listFolderAudioFiles, watchFolder } from "@/api/folder";
+import { uploadFile } from "@/services/file";
+import { getFolder, listFolderAudioFiles, watchFolder } from "@/services/folder";
 import { useFolderSync } from "@/hooks/useFolderSync";
 import { isAuthenticatedAtom } from "@/state/dropbox";
 import { playlistsAtom } from "@/state/playlists";
 import { transformFile } from "@/utils/file";
 import { FileMeta, Playlist } from "@/utils/types";
 
-vi.mock("@/api/folder", () => ({
+vi.mock("@/services/folder", () => ({
   getFolder: vi.fn(),
   listFolderAudioFiles: vi.fn(),
   watchFolder: vi.fn(),
 }));
-vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
+vi.mock("@/services/file", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/hooks/useErrorTracking", () => ({ logError: vi.fn() }));
 
 const playlistFile = {
