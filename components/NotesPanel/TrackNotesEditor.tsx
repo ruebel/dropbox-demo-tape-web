@@ -3,6 +3,7 @@ import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl
 import { UnreadDot } from "@/components/UnreadDot/UnreadDot";
 import { useAudio } from "@/hooks/useAudio";
 import { usePageVisible } from "@/hooks/usePageVisible";
+import { usePlaylistPeople } from "@/hooks/usePlaylistPeople";
 import { playingPlaylistIdAtom } from "@/state/audio";
 import { notesSettingsAtom } from "@/state/notes";
 import {
@@ -12,6 +13,7 @@ import {
   trackTextsAtom,
   unreadFieldsAtom,
 } from "@/state/trackNotes";
+import { currentUserAtom } from "@/state/users";
 import { removeExtension } from "@/utils/file";
 import { NotesTrackMode } from "@/utils/types";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -71,6 +73,8 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
   const markSeen = useSetAtom(markSeenAtom);
   const unread = useAtomValue(unreadFieldsAtom(playingPlaylistId));
   const isPageVisible = usePageVisible();
+  const people = usePlaylistPeople(playingPlaylistId);
+  const currentUser = useAtomValue(currentUserAtom);
   const trackId = track?.id;
   const unreadFields = trackId ? unread.get(trackId) : undefined;
   const isShownUnread = !!unreadFields?.includes(trackMode);
@@ -110,6 +114,7 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
       <NotesStatus playlistId={playingPlaylistId}>
         <NoteEditor
           ariaLabel={`${label} for ${trackName}`}
+          currentAccountId={currentUser?.account_id}
           // A new editor for each track and field, so text typed for one
           // never goes to another
           key={`${playingPlaylistId}:${track.id}:${trackMode}`}
@@ -124,6 +129,7 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
             })
           }
           onTimestampClick={(ms) => onPlayFrom(playingPlaylistId, track.id, ms)}
+          people={people}
           placeholder={placeholder}
           value={trackTexts.get(track.id)?.[trackMode] ?? ""}
         />

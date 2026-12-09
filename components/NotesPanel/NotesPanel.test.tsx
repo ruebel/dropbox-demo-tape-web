@@ -1,3 +1,4 @@
+import { currentCompletions } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DropboxResponseError, users } from "dropbox";
@@ -22,8 +23,8 @@ import {
   TrackNotesState,
   trackTextsAtom,
 } from "@/state/trackNotes";
-import { currentUserAtom } from "@/state/users";
-import { Playlist, PlaylistData, PlaylistTrack, TrackNotes } from "@/utils/types";
+import { currentUserAtom, usersAtom } from "@/state/users";
+import { Playlist, PlaylistData, PlaylistTrack, TrackNotes, UserMap } from "@/utils/types";
 
 vi.mock("@/api/file", () => ({ uploadFile: vi.fn() }));
 vi.mock("@/api/notes", () => ({ deleteNotes: vi.fn(), downloadNotes: vi.fn() }));
@@ -232,6 +233,45 @@ describe("NotesPanel", () => {
 
       await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
       expect(lastUpload().trackNotes?.[intro.id]?.chords?.text).toBe("G    C\n");
+    });
+
+    it("lists the people who wrote notes when the user types @", async () => {
+      const store = makeStore();
+      store.set(usersAtom, {
+        "dbid:band": { account_id: "dbid:band", name: { display_name: "Sam Lee" } },
+      } as unknown as UserMap);
+      play(store);
+      renderPanel(store);
+      const view = getView("Note for Intro");
+      act(() => view.focus());
+
+      act(() => {
+        view.dispatch({
+          changes: { from: 0, insert: "@" },
+          selection: { anchor: 1 },
+          userEvent: "input.type",
+        });
+      });
+
+      await waitFor(() => {
+        expect(currentCompletions(view.state).map((option) => option.label)).toEqual([
+          "Sam Lee",
+        ]);
+      });
+    });
+
+    it("highlights a tag of the user", () => {
+      const store = makeStore({
+        ...DEMOS,
+        data: {
+          ...DEMOS.data,
+          trackNotes: { [intro.id]: { note: entry("Ask @[Me](dbid:me)") } },
+        },
+      });
+      play(store);
+      renderPanel(store);
+
+      expect(screen.getByText("@Me").classList.contains("cm-lp-mentionMe")).toBe(true);
     });
 
     it("shows the notes of a track from another playlist", () => {
