@@ -4,7 +4,6 @@ import { UnreadDot } from "@/components/UnreadDot/UnreadDot";
 import { useAudio } from "@/hooks/useAudio";
 import { usePageVisible } from "@/hooks/usePageVisible";
 import { usePlaylistPeople } from "@/hooks/usePlaylistPeople";
-import { playingPlaylistIdAtom } from "@/state/audio";
 import { notesSettingsAtom } from "@/state/notes";
 import {
   editTrackNoteAtom,
@@ -15,7 +14,7 @@ import {
 } from "@/state/trackNotes";
 import { currentUserAtom } from "@/state/users";
 import { removeExtension } from "@/utils/file";
-import { NotesTrackMode } from "@/utils/types";
+import { NotesTrackMode, PlaylistTrack } from "@/utils/types";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect } from "react";
 import { NotesStatus } from "./NotesStatus";
@@ -52,49 +51,47 @@ const MODE_TEXT: Record<NotesTrackMode, { label: string; placeholder: string }> 
 
 type TrackNotesEditorProps = {
   mode: NoteEditorMode;
+  // The playlist the track is in
+  playlistId: string;
+  track: PlaylistTrack;
 };
 
 /**
- * The playing track's note, lyrics, or chords, with the Notes / Lyrics /
- * Chords control, for the side panel and the full-screen player. Chords are
- * plain text in a monospace font, whatever `mode` is. A dot marks a text
- * with changes the user has not seen, and the shown text counts as seen
- * while the page is on screen. Saves when the editor loses
- * focus, and when the playing track changes. Shows nothing while nothing
- * plays.
+ * A track's note, lyrics, or chords, with the Notes / Lyrics / Chords
+ * control, for the side panel and the full-screen player. A click on a
+ * timestamp plays the track from that time. Chords are plain text in a
+ * monospace font, whatever `mode` is. A dot marks a text with changes the
+ * user has not seen, and the shown text counts as seen while the page is on
+ * screen. Saves when the editor loses focus, and when the track changes.
  */
-export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
-  const { onPlayFrom, track } = useAudio();
-  const playingPlaylistId = useAtomValue(playingPlaylistIdAtom);
-  const trackTexts = useAtomValue(trackTextsAtom(playingPlaylistId));
+export function TrackNotesEditor({ mode, playlistId, track }: TrackNotesEditorProps) {
+  const { onPlayFrom } = useAudio();
+  const trackTexts = useAtomValue(trackTextsAtom(playlistId));
   const [{ trackMode }, setSettings] = useAtom(notesSettingsAtom);
   const editTrackNote = useSetAtom(editTrackNoteAtom);
   const save = useSetAtom(saveTrackNotesAtom);
   const markSeen = useSetAtom(markSeenAtom);
-  const unread = useAtomValue(unreadFieldsAtom(playingPlaylistId));
+  const unread = useAtomValue(unreadFieldsAtom(playlistId));
   const isPageVisible = usePageVisible();
-  const people = usePlaylistPeople(playingPlaylistId);
+  const people = usePlaylistPeople(playlistId);
   const currentUser = useAtomValue(currentUserAtom);
-  const trackId = track?.id;
-  const unreadFields = trackId ? unread.get(trackId) : undefined;
+  const trackId = track.id;
+  const unreadFields = unread.get(trackId);
   const isShownUnread = !!unreadFields?.includes(trackMode);
 
   // A text counts as seen once it shows. A change that arrives while it
   // shows counts as seen too.
   useEffect(() => {
-    if (!playingPlaylistId || !trackId || !isPageVisible || !isShownUnread) return;
-    markSeen({ field: trackMode, playlistId: playingPlaylistId, trackId });
-  }, [isPageVisible, isShownUnread, markSeen, playingPlaylistId, trackId, trackMode]);
+    if (!isPageVisible || !isShownUnread) return;
+    markSeen({ field: trackMode, playlistId, trackId });
+  }, [isPageVisible, isShownUnread, markSeen, playlistId, trackId, trackMode]);
 
-  // Saves when the editor closes: when the next track starts while the user
-  // types, or when they switch between Notes and Lyrics. A closing editor
+  // Saves when the editor closes: when the panel moves to another track while
+  // the user types, or when they switch between Notes and Lyrics. A closing editor
   // does not report that it lost focus.
   useEffect(() => {
-    if (!playingPlaylistId || !trackId) return;
-    return () => void save(playingPlaylistId);
-  }, [playingPlaylistId, save, trackId, trackMode]);
-
-  if (!track) return null;
+    return () => void save(playlistId);
+  }, [playlistId, save, trackId, trackMode]);
 
   const trackName = removeExtension(track.name);
   const { label, placeholder } = MODE_TEXT[trackMode];
@@ -103,32 +100,32 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
     <>
       <div className={styles.controlRow}>
         <SegmentedControl
-          ariaLabel="Show for the playing track"
+          ariaLabel={`Show for ${trackName}`}
           onChange={(value) => setSettings({ trackMode: value })}
           options={getModeOptions(unreadFields)}
           value={trackMode}
         />
-        <SavingSpinner playlistId={playingPlaylistId} />
+        <SavingSpinner playlistId={playlistId} />
       </div>
-      <SaveMessages playlistId={playingPlaylistId} />
-      <NotesStatus playlistId={playingPlaylistId}>
+      <SaveMessages playlistId={playlistId} />
+      <NotesStatus playlistId={playlistId}>
         <NoteEditor
           ariaLabel={`${label} for ${trackName}`}
           currentAccountId={currentUser?.account_id}
           // A new editor for each track and field, so text typed for one
           // never goes to another
-          key={`${playingPlaylistId}:${track.id}:${trackMode}`}
+          key={`${playlistId}:${track.id}:${trackMode}`}
           mode={trackMode === "chords" ? "plain" : mode}
-          onBlur={() => save(playingPlaylistId)}
+          onBlur={() => save(playlistId)}
           onChange={(text) =>
             editTrackNote({
               field: trackMode,
-              playlistId: playingPlaylistId,
+              playlistId,
               text,
               trackId: track.id,
             })
           }
-          onTimestampClick={(ms) => onPlayFrom(playingPlaylistId, track.id, ms)}
+          onTimestampClick={(ms) => onPlayFrom(playlistId, track.id, ms)}
           people={people}
           placeholder={placeholder}
           value={trackTexts.get(track.id)?.[trackMode] ?? ""}

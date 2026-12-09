@@ -59,7 +59,7 @@ export function PlayerNotesView({ onClose }: PlayerNotesViewProps) {
         <span aria-hidden="true" />
       </div>
       <div className={styles.notesViewBody}>
-        <TrackNotesEditor mode="preview" />
+        <TrackNotesEditor mode="preview" playlistId={playlist.meta.id} track={track} />
       </div>
     </div>
   );

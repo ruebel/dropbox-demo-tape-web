@@ -23,7 +23,7 @@ export function TrackNotes() {
         <h3 className={styles.trackName}>{removeExtension(track.name)}</h3>
         <div className={styles.playingFrom}>{playlist.data.title}</div>
       </div>
-      <TrackNotesEditor mode={editorMode} />
+      <TrackNotesEditor mode={editorMode} playlistId={playlist.meta.id} track={track} />
     </div>
   );
 }
