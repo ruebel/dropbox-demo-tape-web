@@ -88,24 +88,32 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
     if (await onDeletePlaylist(playlist as Playlist)) push(HOME);
   }
 
-  // Plays or pauses the track. The notes panel then follows playback.
-  function handleTrackClick(id: string) {
-    if (!playlist) return;
-    setSelectedTrack(null);
+  // Whether the track is the one in the player, from this playlist
+  function isCurrentTrack(trackId: string) {
+    return playingPlaylist?.meta.id === id && track?.id === trackId;
+  }
 
-    if (audioState === "playing" && id === track?.id) {
+  // Plays or pauses the track. A paused track goes on from where it
+  // stopped. The notes panel then follows playback.
+  function handleTrackClick(trackId: string) {
+    setSelectedTrack(null);
+    const isCurrent = isCurrentTrack(trackId);
+
+    if (isCurrent && audioState === "playing") {
       onPause();
+    } else if (isCurrent && audioState === "paused") {
+      onResume();
     } else {
-      onPlay(playlist?.meta?.id || "", id);
+      onPlay(id, trackId);
     }
   }
 
   // On a phone, a tap on a track's notes icon plays the track like a tap on
   // its row, without pausing it when it already plays
-  function handleNotesClick(id: string) {
+  function handleNotesClick(trackId: string) {
     setNotesSettings({ isPanelOpen: true });
-    if (audioState === "playing" && id === track?.id) return;
-    handleTrackClick(id);
+    if (isCurrentTrack(trackId) && audioState === "playing") return;
+    handleTrackClick(trackId);
   }
 
   // On a desktop, one click on a track shows its notes in the panel
@@ -118,7 +126,7 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
   // keeps playing, and a paused one goes on from where it stopped.
   function handleDoubleClick(trackId: string) {
     setSelectedTrack(null);
-    const isCurrent = playingPlaylist?.meta.id === id && track?.id === trackId;
+    const isCurrent = isCurrentTrack(trackId);
     if (isCurrent && audioState === "paused") {
       onResume();
     } else if (!isCurrent || audioState === "stopped") {
