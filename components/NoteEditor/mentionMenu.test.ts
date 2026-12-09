@@ -2,9 +2,10 @@ import { CompletionContext } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 
-import { mentionCompletions, MentionPerson, peopleFacet } from "@/components/NoteEditor/mentionMenu";
+import { mentionCompletions, peopleFacet } from "@/components/NoteEditor/mentionMenu";
+import { Person } from "@/utils/types";
 
-const PEOPLE: MentionPerson[] = [
+const PEOPLE: Person[] = [
   { accountId: "dbid:sam", name: "Sam Lee" },
   { accountId: "dbid:alex", name: "Alex" },
 ];

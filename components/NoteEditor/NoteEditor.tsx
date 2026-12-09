@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { getLineChanges, mergeLines } from "@/utils/lineMerge";
 import { TrackRef } from "@/utils/trackNotes";
+import { Person } from "@/utils/types";
 import {
   currentAccountFacet,
   livePreview,
@@ -16,7 +17,7 @@ import {
   trackIdsFacet,
 } from "./livePreview";
 import { markdownLanguage } from "./markdown";
-import { mentionMenu, MentionPerson, peopleFacet } from "./mentionMenu";
+import { mentionMenu, peopleFacet } from "./mentionMenu";
 import { markdownHighlighting, noteEditorTheme, plainModeClass, sourceMode } from "./theme";
 
 // "preview" and "source" edit markdown. "plain" edits text that is not
@@ -42,7 +43,7 @@ type NoteEditorProps = {
   // with `tracks`, the track whose section the timestamp is in.
   onTimestampClick?: (ms: number, trackId: string | null) => void;
   // The people that typing "@" lists, in preview and source mode
-  people?: readonly MentionPerson[];
+  people?: readonly Person[];
   placeholder?: string;
   readOnly?: boolean;
   // The playlist's tracks, for a text with a section per track. In preview,
@@ -112,7 +113,7 @@ function syncWithValue(view: EditorView, value: string, previous?: string) {
 }
 
 // The same empty list each render, so the editor keeps its settings
-const NO_PEOPLE: readonly MentionPerson[] = [];
+const NO_PEOPLE: readonly Person[] = [];
 
 function modeExtension(mode: NoteEditorMode) {
   if (mode === "plain") return [plainModeClass, timestampsOnly];

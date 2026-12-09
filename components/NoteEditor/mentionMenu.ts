@@ -8,6 +8,7 @@ import { Facet } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 
 import { formatMention } from "@/utils/mentions";
+import { Person } from "@/utils/types";
 
 /*
  * The "@" menu: typing "@" lists the people who can be tagged, more letters
@@ -15,14 +16,12 @@ import { formatMention } from "@/utils/mentions";
  * "@[Sam Lee](dbid:AAH4f…)". Escape closes the list.
  */
 
-export type MentionPerson = { accountId: string; name: string };
-
 /**
  * The people the "@" menu lists. With none, typing "@" opens nothing.
  */
 export const peopleFacet = Facet.define<
-  readonly MentionPerson[],
-  readonly MentionPerson[]
+  readonly Person[],
+  readonly Person[]
 >({
   combine: (values) => (values.length ? values[values.length - 1] : []),
 });
@@ -31,7 +30,7 @@ export const peopleFacet = Facet.define<
 // it, so the "@" of a tag that is already there opens nothing.
 const QUERY = /^[^@\n[\]()]*$/;
 
-function insertMention(person: MentionPerson) {
+function insertMention(person: Person) {
   return (view: EditorView, _completion: Completion, from: number, to: number) => {
     // `from` is after the "@", which the tag replaces too
     const insert = `${formatMention(person.name, person.accountId)} `;

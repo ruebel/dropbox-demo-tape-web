@@ -91,6 +91,9 @@ export type Playlist = {
 
 export type UserMap = Record<string, users.BasicAccount>;
 
+// A person who can be tagged in a note
+export type Person = { accountId: string; name: string };
+
 // How the side panel's editors show the notes: formatted, or as plain text
 export type NotesEditorMode = "preview" | "source";
 
