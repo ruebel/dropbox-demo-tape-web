@@ -51,6 +51,17 @@ Choose "Sync a folder" when you create a playlist to make a playlist from a Drop
 - The `.mix` file is saved in the folder, so sharing the folder also shares the playlist.
 - The playlist is named after the folder unless you type another title.
 
+### Track Notes
+
+The notes panel shows the playing track's Notes, Lyrics, and Chords. On a phone, open them from the player.
+
+- Notes and lyrics are markdown. Switch between Preview and Source to see the formatting or the plain text.
+- Chords are plain text in a monospace font, so chords line up over the words. Long lines scroll sideways.
+- A time such as `1:20` plays the track from that point when you click it.
+- The notes save in the `.mix` file, so everyone with access to the playlist sees them. If two people change the same text at once, the app keeps the other person's text and shows yours to copy.
+- When someone else changes a text you have not seen, the track's notes icon turns blue, and a dot marks the Notes, Lyrics, or Chords button. Hover over the icon to see who changed what, and when. A text counts as seen once it shows in the panel.
+- Type `@` in Notes or Lyrics to tag someone who has access to the playlist. Tags show the person's name, and your own tags stand out. Tags send no notification.
+
 ## Technology
 
 - [React](https://react.dev/)
