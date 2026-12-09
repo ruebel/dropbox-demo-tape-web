@@ -26,6 +26,12 @@
   background-color: var(--bg-highlight);
 }
 
+/* The track the notes panel shows, after a click on it */
+.trackSelected,
+.trackSelected:hover {
+  background-color: #5eb1bf26;
+}
+
 .trackPlaying {
   color: var(--highlight);
 

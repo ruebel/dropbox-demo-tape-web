@@ -17,7 +17,7 @@ import { styleArray } from "@/utils/style";
 import { getMMSSFromMs } from "@/utils/time";
 import { formatRelative } from "date-fns/formatRelative";
 import { useAtomValue } from "jotai";
-import { useId } from "react";
+import { MouseEvent, useId } from "react";
 import styles from "./track.module.css";
 
 /**
@@ -45,9 +45,19 @@ type TrackProps = {
   // color, and its hover text shows them.
   unreadChanges?: string[];
   index: number;
+  // Shows the row as the selected track
+  isSelected?: boolean;
+  // Plays or pauses the track: for a key press (Enter or Space), a click on
+  // the play icon, and, without onSelect, any click
   onClick: (id: string) => void;
+  // Called for a double click on the row, with onSelect
+  onDoubleClick?: (id: string) => void;
   // Called instead of onClick for a click on the notes icon
   onNotesClick?: (id: string) => void;
+  // With it, one click on the row selects the track and a double click calls
+  // onDoubleClick, as on a desktop. Without it, a click plays or pauses, as
+  // on a phone.
+  onSelect?: (id: string) => void;
   // False when the error message is already shown next to the track
   showErrorTooltip?: boolean;
   track: PlaylistTrack;
@@ -59,8 +69,11 @@ export function Track({
   hasLyrics = false,
   hasNote = false,
   index,
+  isSelected = false,
   onClick,
+  onDoubleClick,
   onNotesClick,
+  onSelect,
   showErrorTooltip = true,
   track,
   unreadChanges = [],
@@ -81,15 +94,27 @@ export function Track({
   const notesKind = getNotesKind(hasNote, hasLyrics, hasChords);
   const hasUnread = unreadChanges.length > 0;
 
+  function handleClick(event: MouseEvent) {
+    // A key press has no click count, and plays or pauses
+    if (!onSelect || event.detail === 0) {
+      onClick(track.id);
+    } else if (event.detail === 1) {
+      onSelect(track.id);
+    } else if (event.detail === 2) {
+      onDoubleClick?.(track.id);
+    }
+  }
+
   return (
     <button
       aria-describedby={hasErrorTooltip ? errorId : undefined}
       className={styleArray([
         styles.track,
         isPlaying && styles.trackPlaying,
+        isSelected && styles.trackSelected,
         !!error && styles.trackError,
       ])}
-      onClick={() => onClick(track.id)}
+      onClick={handleClick}
     >
       <span className={styles.number}>
         {error ? (
@@ -102,8 +127,20 @@ export function Track({
             <span className={styles.numberResting}>
               {isSounding ? <HeadsetIcon size={20} /> : index}
             </span>
-            {/* Shown instead on hover and focus: what a click does */}
-            <span className={styles.numberHover}>
+            {/* Shown instead on hover and focus: what a click on it does */}
+            <span
+              className={styles.numberHover}
+              onClick={
+                onSelect &&
+                ((event) => {
+                  // Plays or pauses in one click, without selecting the row
+                  event.stopPropagation();
+                  // The second click of a double click would undo the first
+                  if (event.detail > 1) return;
+                  onClick(track.id);
+                })
+              }
+            >
               {isPlaying && audioState === "playing" ? (
                 <PauseIcon size={20} />
               ) : (

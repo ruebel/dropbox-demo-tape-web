@@ -17,6 +17,7 @@ import {
 import { isAuthenticatedAtom } from "@/state/dropbox";
 import { notesSettingsAtom } from "@/state/notes";
 import { playlistAtom, playlistsAtom } from "@/state/playlists";
+import { selectedTrackAtom } from "@/state/selection";
 import {
   saveTrackNotesAtom,
   trackNotesStateAtom,
@@ -153,7 +154,7 @@ describe("NotesPanel", () => {
     it("asks the user to play a track when nothing plays", () => {
       renderPanel(makeStore());
 
-      expect(screen.getByText("Play a track to see its notes.")).toBeTruthy();
+      expect(screen.getByText("Select or play a track to see its notes.")).toBeTruthy();
     });
 
     it("shows the playing track and its note", () => {
@@ -166,6 +167,32 @@ describe("NotesPanel", () => {
       expect(editorText("Note for Intro")).toBe("Needs more bass.");
       // The bottom bar has the playback buttons
       expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+    });
+
+    it("shows the selected track instead, and the playing track once it is cleared", () => {
+      const store = makeStore();
+      play(store, second);
+      store.set(selectedTrackAtom, { playlistId: DEMOS.meta.id, trackId: intro.id });
+      renderPanel(store);
+
+      expect(screen.getByRole("heading", { name: "Intro" })).toBeTruthy();
+      expect(editorText("Note for Intro")).toBe("Needs more bass.");
+
+      act(() => store.set(selectedTrackAtom, null));
+
+      expect(screen.getByRole("heading", { name: "Second" })).toBeTruthy();
+    });
+
+    it("plays the selected track from a timestamp the user clicks", () => {
+      const store = makeStoreWithTimestamp();
+      play(store, second);
+      store.set(selectedTrackAtom, { playlistId: DEMOS.meta.id, trackId: intro.id });
+      renderPanel(store);
+
+      clickTimestamp("1:20");
+
+      expect(store.get(playingTrackIdAtom)).toBe(intro.id);
+      expect(store.get(selectedTrackAtom)).toBeNull();
     });
 
     it("moves the playing track to a timestamp the user clicks", () => {

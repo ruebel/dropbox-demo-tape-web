@@ -285,4 +285,64 @@ describe("Track", () => {
 
     expect(screen.getByRole("button").textContent).not.toContain("has notes");
   });
+
+  describe("with onSelect, as on a desktop", () => {
+    function renderSelectable(isSelected = false) {
+      const handlers = { onClick: vi.fn(), onDoubleClick: vi.fn(), onSelect: vi.fn() };
+      render(
+        <Provider store={createStore()}>
+          <Track index={1} isSelected={isSelected} track={makeTrack()} {...handlers} />
+        </Provider>
+      );
+      return handlers;
+    }
+
+    it("selects the track on one click", () => {
+      const { onClick, onDoubleClick, onSelect } = renderSelectable();
+
+      fireEvent.click(screen.getByRole("button"), { detail: 1 });
+
+      expect(onSelect).toHaveBeenCalledWith("track-1");
+      expect(onClick).not.toHaveBeenCalled();
+      expect(onDoubleClick).not.toHaveBeenCalled();
+    });
+
+    it("calls onDoubleClick on the second click of a double click", () => {
+      const { onClick, onDoubleClick, onSelect } = renderSelectable();
+      const button = screen.getByRole("button");
+
+      fireEvent.click(button, { detail: 1 });
+      fireEvent.click(button, { detail: 2 });
+
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onDoubleClick).toHaveBeenCalledWith("track-1");
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it("plays or pauses for Enter or Space, which have no click count", () => {
+      const { onClick, onSelect } = renderSelectable();
+
+      fireEvent.click(screen.getByRole("button"), { detail: 0 });
+
+      expect(onClick).toHaveBeenCalledWith("track-1");
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("plays or pauses in one click on the play icon, without selecting", () => {
+      const { onClick, onSelect } = renderSelectable();
+      const playIcon = document.querySelector("[class*=numberHover]") as HTMLElement;
+
+      fireEvent.click(playIcon, { detail: 1 });
+      fireEvent.click(playIcon, { detail: 2 });
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("shows the selected track", () => {
+      renderSelectable(true);
+
+      expect(screen.getByRole("button").className).toMatch("trackSelected");
+    });
+  });
 });

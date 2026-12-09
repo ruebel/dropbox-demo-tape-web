@@ -11,8 +11,10 @@ import { useAudio } from "@/hooks/useAudio";
 import { useDeletePlaylist } from "@/hooks/useDeletePlaylist";
 import { logError } from "@/hooks/useErrorTracking";
 import { useFolderSync } from "@/hooks/useFolderSync";
+import { useIsPhone } from "@/hooks/useIsPhone";
 import { notesSettingsAtom } from "@/state/notes";
 import { playlistAtom } from "@/state/playlists";
+import { selectedTrackAtom } from "@/state/selection";
 import { trackTextsAtom, unreadChangesAtom } from "@/state/trackNotes";
 import { getUnknownUsersAtom, usersAtom } from "@/state/users";
 import { HOME } from "@/utils/constants";
@@ -38,7 +40,16 @@ type PlaylistDetailsProps = {
 
 export function PlaylistDetails({ id }: PlaylistDetailsProps) {
   const playlist = useAtomValue(playlistAtom(id));
-  const { audioState, onPause, onPlay, track } = useAudio();
+  const {
+    audioState,
+    onPause,
+    onPlay,
+    onResume,
+    playlist: playingPlaylist,
+    track,
+  } = useAudio();
+  const isPhone = useIsPhone();
+  const [selectedTrack, setSelectedTrack] = useAtom(selectedTrackAtom);
   const {
     errorMessage: deleteErrorMessage,
     isLoading,
@@ -61,6 +72,10 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
     if (!authorIds) return;
     fetchUsers(authorIds.split("\n")).catch((error: unknown) => logError(error as Error));
   }, [authorIds, fetchUsers]);
+
+  // A track selected on this page does not stay selected on another page
+  useEffect(() => () => setSelectedTrack(null), [id, setSelectedTrack]);
+
   const { push } = useRouter();
 
   if (!playlist) return null;
@@ -73,8 +88,10 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
     if (await onDeletePlaylist(playlist as Playlist)) push(HOME);
   }
 
+  // Plays or pauses the track. The notes panel then follows playback.
   function handleTrackClick(id: string) {
     if (!playlist) return;
+    setSelectedTrack(null);
 
     if (audioState === "playing" && id === track?.id) {
       onPause();
@@ -83,12 +100,30 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
     }
   }
 
-  // A click on a track's notes icon plays the track like a click on its
-  // row, without pausing it when it already plays, and shows its notes
+  // On a phone, a tap on a track's notes icon plays the track like a tap on
+  // its row, without pausing it when it already plays
   function handleNotesClick(id: string) {
     setNotesSettings({ isPanelOpen: true });
     if (audioState === "playing" && id === track?.id) return;
     handleTrackClick(id);
+  }
+
+  // On a desktop, one click on a track shows its notes in the panel
+  function handleSelect(trackId: string) {
+    setSelectedTrack({ playlistId: id, trackId });
+    setNotesSettings({ isPanelOpen: true });
+  }
+
+  // On a desktop, a double click on a track plays it. The playing track
+  // keeps playing, and a paused one goes on from where it stopped.
+  function handleDoubleClick(trackId: string) {
+    setSelectedTrack(null);
+    const isCurrent = playingPlaylist?.meta.id === id && track?.id === trackId;
+    if (isCurrent && audioState === "paused") {
+      onResume();
+    } else if (!isCurrent || audioState === "stopped") {
+      onPlay(id, trackId);
+    }
   }
 
   return (
@@ -151,8 +186,13 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
                   (accountId) => users?.[accountId]?.name.display_name
                 )}
                 index={index + 1}
+                isSelected={
+                  selectedTrack?.playlistId === id && selectedTrack.trackId === track.id
+                }
                 onClick={handleTrackClick}
-                onNotesClick={handleNotesClick}
+                onDoubleClick={handleDoubleClick}
+                onNotesClick={isPhone ? handleNotesClick : handleSelect}
+                onSelect={isPhone ? undefined : handleSelect}
                 showErrorTooltip={!isMissing}
                 folder={getPathWithoutFileName(track.path)}
                 track={track}
