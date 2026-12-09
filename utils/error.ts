@@ -59,6 +59,17 @@ export function isCursorResetError(error: unknown) {
   );
 }
 
+/**
+ * Whether the app's Dropbox token lacks the permission (scope) a request
+ * needs, such as "sharing.read" for a shared folder's members
+ */
+export function isMissingScopeError(error: unknown) {
+  return (
+    error instanceof DropboxResponseError &&
+    getErrorSummary(error).startsWith("missing_scope")
+  );
+}
+
 // MediaError codes from the audio element (MediaError.MEDIA_ERR_*)
 export const MEDIA_ERROR = {
   aborted: 1,

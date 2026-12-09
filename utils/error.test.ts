@@ -6,6 +6,7 @@ import {
   getMediaErrorMessage,
   getTrackErrorMessage,
   isDeleteNotFoundError,
+  isMissingScopeError,
   isPathConflictError,
   isPathNotFoundError,
   isTransientError,
@@ -147,5 +148,21 @@ describe("getMediaErrorMessage", () => {
       "This file can't be played in the browser"
     );
     expect(getMediaErrorMessage(99)).toBe(DEFAULT_TRACK_ERROR);
+  });
+});
+
+describe("isMissingScopeError", () => {
+  it("is true when the token lacks a permission", () => {
+    const error = dropboxError(401, {
+      error: { ".tag": "missing_scope", required_scope: "sharing.read" },
+      error_summary: "missing_scope/..",
+    });
+
+    expect(isMissingScopeError(error)).toBe(true);
+  });
+
+  it("is false for other errors", () => {
+    expect(isMissingScopeError(dropboxError(401, { error_summary: "expired_access_token/.." }))).toBe(false);
+    expect(isMissingScopeError(new Error("missing_scope"))).toBe(false);
   });
 });
