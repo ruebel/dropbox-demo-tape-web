@@ -89,9 +89,14 @@
   gap: var(--space-small);
 }
 
+/*
+ * One column no wider than the panel, so a long chord line scrolls in its
+ * editor instead of widening the panel's content
+ */
 .trackContent {
   display: grid;
   gap: var(--space-medium);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* The playing track */
@@ -215,7 +220,7 @@
   border-top: 1px solid var(--bg-highlight);
   display: grid;
   gap: var(--space-medium);
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   padding-top: var(--space-large);
 }
 
@@ -281,10 +286,12 @@
   white-space: nowrap;
 }
 
+/* One column no wider than the screen, like .trackContent */
 .notesViewBody {
   align-content: start;
   display: grid;
   gap: var(--space-medium);
+  grid-template-columns: minmax(0, 1fr);
   overflow-y: auto;
   padding: var(--space-large);
 }

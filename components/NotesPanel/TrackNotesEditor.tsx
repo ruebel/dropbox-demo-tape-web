@@ -15,15 +15,24 @@ import styles from "./notesPanel.module.css";
 const TRACK_MODES: { label: string; value: NotesTrackMode }[] = [
   { label: "Notes", value: "note" },
   { label: "Lyrics", value: "lyrics" },
+  { label: "Chords", value: "chords" },
 ];
+
+// The editor's name before the track name, and its placeholder
+const MODE_TEXT: Record<NotesTrackMode, { label: string; placeholder: string }> = {
+  chords: { label: "Chords", placeholder: "Add chords…" },
+  lyrics: { label: "Lyrics", placeholder: "Add lyrics…" },
+  note: { label: "Note", placeholder: "Add a note…" },
+};
 
 type TrackNotesEditorProps = {
   mode: NoteEditorMode;
 };
 
 /**
- * The playing track's note or lyrics, with the Notes / Lyrics control, for
- * the side panel and the full-screen player. Saves when the editor loses
+ * The playing track's note, lyrics, or chords, with the Notes / Lyrics /
+ * Chords control, for the side panel and the full-screen player. Chords are
+ * plain text in a monospace font, whatever `mode` is. Saves when the editor loses
  * focus, and when the playing track changes. Shows nothing while nothing
  * plays.
  */
@@ -47,7 +56,7 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
   if (!track) return null;
 
   const trackName = removeExtension(track.name);
-  const isLyrics = trackMode === "lyrics";
+  const { label, placeholder } = MODE_TEXT[trackMode];
 
   return (
     <>
@@ -63,11 +72,11 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
       <SaveMessages playlistId={playingPlaylistId} />
       <NotesStatus playlistId={playingPlaylistId}>
         <NoteEditor
-          ariaLabel={`${isLyrics ? "Lyrics" : "Note"} for ${trackName}`}
+          ariaLabel={`${label} for ${trackName}`}
           // A new editor for each track and field, so text typed for one
           // never goes to another
           key={`${playingPlaylistId}:${track.id}:${trackMode}`}
-          mode={mode}
+          mode={trackMode === "chords" ? "plain" : mode}
           onBlur={() => save(playingPlaylistId)}
           onChange={(text) =>
             editTrackNote({
@@ -78,7 +87,7 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
             })
           }
           onTimestampClick={(ms) => onPlayFrom(playingPlaylistId, track.id, ms)}
-          placeholder={isLyrics ? "Add lyrics…" : "Add a note…"}
+          placeholder={placeholder}
           value={trackTexts.get(track.id)?.[trackMode] ?? ""}
         />
       </NotesStatus>

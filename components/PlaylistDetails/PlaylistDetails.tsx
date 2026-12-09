@@ -127,6 +127,7 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
               !isFolderPlaylist && track.errorCode === "not_found";
             const row = (
               <Track
+                hasChords={!!trackTexts.get(track.id)?.chords}
                 hasLyrics={!!trackTexts.get(track.id)?.lyrics}
                 hasNote={!!trackTexts.get(track.id)?.note}
                 index={index + 1}

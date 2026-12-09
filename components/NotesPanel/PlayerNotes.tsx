@@ -14,8 +14,8 @@ import { PlayerNotesView } from "./PlayerNotesView";
 import styles from "./notesPanel.module.css";
 
 /**
- * Notes and Lyrics buttons in the full-screen player on phones, where there
- * is no side panel. Each opens the playing track's note or lyrics in a view
+ * Notes, Lyrics, and Chords buttons in the full-screen player on phones,
+ * where there is no side panel. Each opens the playing track's text in a view
  * that covers the screen. Downloads the playlist again when it mounts, to
  * show notes someone else saved since the last sync.
  */
@@ -43,6 +43,9 @@ export function PlayerNotes() {
         </ButtonLink>
         <ButtonLink onClick={() => open("lyrics")} size="small">
           Lyrics
+        </ButtonLink>
+        <ButtonLink onClick={() => open("chords")} size="small">
+          Chords
         </ButtonLink>
       </div>
       {isOpen && <PlayerNotesView onClose={() => setIsOpen(false)} />}

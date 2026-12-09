@@ -21,20 +21,23 @@ import { useId } from "react";
 import styles from "./track.module.css";
 
 /**
- * What a track has, for its notes icon: "notes", "lyrics", "notes and
- * lyrics", or null for neither
+ * What a track has, for its notes icon, such as "notes", "lyrics and
+ * chords", or "notes, lyrics, and chords". Null for none.
  */
-function getNotesKind(hasNote: boolean, hasLyrics: boolean) {
-  if (hasNote && hasLyrics) return "notes and lyrics";
-  if (hasNote) return "notes";
-  if (hasLyrics) return "lyrics";
-  return null;
+function getNotesKind(hasNote: boolean, hasLyrics: boolean, hasChords: boolean) {
+  const kinds = [hasNote && "notes", hasLyrics && "lyrics", hasChords && "chords"].filter(
+    (kind): kind is string => !!kind
+  );
+  if (kinds.length < 3) return kinds.join(" and ") || null;
+  return `${kinds[0]}, ${kinds[1]}, and ${kinds[2]}`;
 }
 
 type TrackProps = {
   // The folder the track's file is in, shown under the title
   folder?: string;
-  // Show a notes icon after the name when the track has lyrics or a note
+  // Show a notes icon after the name when the track has a note, lyrics, or
+  // chords
+  hasChords?: boolean;
   hasLyrics?: boolean;
   hasNote?: boolean;
   index: number;
@@ -48,6 +51,7 @@ type TrackProps = {
 
 export function Track({
   folder,
+  hasChords = false,
   hasLyrics = false,
   hasNote = false,
   index,
@@ -69,7 +73,7 @@ export function Track({
   const error = track.error || sessionError;
   const hasErrorTooltip = !!error && showErrorTooltip;
   const notesTooltipId = useId();
-  const notesKind = getNotesKind(hasNote, hasLyrics);
+  const notesKind = getNotesKind(hasNote, hasLyrics, hasChords);
 
   return (
     <button

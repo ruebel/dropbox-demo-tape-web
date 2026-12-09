@@ -11,19 +11,25 @@ import {
   livePreview,
   TimestampOptions,
   timestampsFacet,
+  timestampsOnly,
   trackIdsFacet,
 } from "./livePreview";
 import { markdownLanguage } from "./markdown";
-import { noteEditorTheme, sourceMode } from "./theme";
+import { markdownHighlighting, noteEditorTheme, plainModeClass, sourceMode } from "./theme";
 
-export type NoteEditorMode = "preview" | "source";
+// "preview" and "source" edit markdown. "plain" edits text that is not
+// markdown, such as chords, where the spaces line chords up over words.
+export type NoteEditorMode = "preview" | "source" | "plain";
 
 type NoteEditorProps = {
   // The editor's name for screen readers, such as "Note for Intro"
   ariaLabel: string;
   className?: string;
   // "preview" hides markdown marks except on the cursor's line. "source"
-  // shows the text as it is.
+  // shows the text as it is. "plain" shows the text as it is in a
+  // monospace font, without markdown colors, and scrolls long lines
+  // sideways instead of wrapping them. Timestamps can be clicked in
+  // "preview" and "plain".
   mode?: NoteEditorMode;
   onBlur?: (text: string) => void;
   onChange?: (text: string) => void;
@@ -100,11 +106,19 @@ function syncWithValue(view: EditorView, value: string, previous?: string) {
 }
 
 function modeExtension(mode: NoteEditorMode) {
-  return mode === "source" ? sourceMode : livePreview;
+  if (mode === "plain") return [plainModeClass, timestampsOnly];
+
+  return [
+    markdownLanguage,
+    markdownHighlighting,
+    EditorView.lineWrapping,
+    mode === "source" ? sourceMode : livePreview,
+  ];
 }
 
 /**
- * A markdown editor for a note or lyrics, with Obsidian-style live preview.
+ * A markdown editor for a note or lyrics, with Obsidian-style live preview,
+ * or a plain text editor for chords.
  * It edits the text itself, so a save changes only what the user typed.
  * A new `value` replaces the text unless the editor has focus, so an update
  * from elsewhere does not move the cursor while the user types.
@@ -174,9 +188,7 @@ export function NoteEditor({
         extensions: [
           history(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
-          markdownLanguage,
           noteEditorTheme,
-          EditorView.lineWrapping,
           compartments.mode.of(modeExtension(props.mode)),
           compartments.readOnly.of(EditorView.editable.of(!props.readOnly)),
           compartments.placeholder.of(placeholderText(props.placeholder)),

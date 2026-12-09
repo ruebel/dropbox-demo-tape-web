@@ -201,6 +201,39 @@ describe("NotesPanel", () => {
       expect(store.get(notesSettingsAtom).trackMode).toBe("lyrics");
     });
 
+    it("shows the chords as plain text, with the Preview / Source control", () => {
+      const store = makeStore({
+        ...DEMOS,
+        data: {
+          ...DEMOS.data,
+          trackNotes: { [intro.id]: { ...INTRO_NOTES, chords: entry("G   **C**") } },
+        },
+      });
+      play(store);
+      renderPanel(store);
+
+      fireEvent.click(screen.getByRole("button", { name: "Chords" }));
+
+      expect(editorText("Chords for Intro")).toBe("G   **C**");
+      expect(screen.getByRole("group", { name: "Editor mode" })).toBeTruthy();
+      expect(store.get(notesSettingsAtom).trackMode).toBe("chords");
+    });
+
+    it("saves the chords the user types", async () => {
+      const store = makeStore();
+      store.set(notesSettingsAtom, { trackMode: "chords" });
+      play(store);
+      renderPanel(store);
+      const view = getView("Chords for Intro");
+      act(() => view.focus());
+
+      typeAtStart(view, "G    C\n");
+      act(() => view.contentDOM.blur());
+
+      await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
+      expect(lastUpload().trackNotes?.[intro.id]?.chords?.text).toBe("G    C\n");
+    });
+
     it("shows the notes of a track from another playlist", () => {
       const store = makeStore();
       play(store, other, OTHER.meta.id);

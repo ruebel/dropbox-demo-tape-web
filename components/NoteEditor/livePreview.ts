@@ -416,3 +416,41 @@ const timestampClicks = EditorView.domEventHandlers({
 });
 
 export const livePreview = [livePreviewPlugin, checkboxClicks, timestampClicks];
+
+/**
+ * Only the clickable timestamps, for text that is not markdown, such as
+ * chords. A timestamp on the cursor's line stays text, like in preview.
+ */
+const timestampsPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+
+    constructor(view: EditorView) {
+      this.decorations = this.build(view);
+    }
+
+    update(update: ViewUpdate) {
+      if (
+        update.docChanged ||
+        update.selectionSet ||
+        update.viewportChanged ||
+        update.focusChanged ||
+        update.startState.facet(timestampsFacet) !== update.state.facet(timestampsFacet)
+      ) {
+        this.decorations = this.build(update.view);
+      }
+    }
+
+    build(view: EditorView) {
+      const decorations: Range<Decoration>[] = [];
+      const activeLines = getActiveLines(view);
+      for (const range of view.visibleRanges) {
+        addTimestamps(view.state, decorations, range, activeLines);
+      }
+      return Decoration.set(decorations, true);
+    }
+  },
+  { decorations: (plugin) => plugin.decorations }
+);
+
+export const timestampsOnly = [timestampsPlugin, timestampClicks];

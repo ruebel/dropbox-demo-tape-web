@@ -298,4 +298,60 @@ describe("NoteEditor", () => {
       expect(container.querySelector(".cm-lp-time")).toBeNull();
     });
   });
+
+  describe("plain mode", () => {
+    const CHORDS = "G       C      **D**\nAmazing grace at 1:20";
+
+    it("shows the text as it is, in a monospace font, without wrapping lines", () => {
+      const { container } = render(<NoteEditor ariaLabel="Chords" mode="plain" value={CHORDS} />);
+
+      const editor = container.querySelector(".cm-editor") as HTMLElement;
+      expect(editor.classList.contains("cm-plain")).toBe(true);
+      expect(getView(container).state.doc.toString()).toBe(CHORDS);
+      expect(container.querySelector(".cm-content")?.textContent).toContain("**D**");
+      expect(container.querySelector(".cm-lineWrapping")).toBeNull();
+    });
+
+    it("does not color markdown, which source mode does", () => {
+      const { container, rerender } = render(
+        <NoteEditor ariaLabel="Chords" mode="plain" value="# G" />
+      );
+
+      expect(container.querySelector(".cm-line span")).toBeNull();
+
+      rerender(<NoteEditor ariaLabel="Chords" mode="source" value="# G" />);
+
+      expect(container.querySelector(".cm-line span")).toBeTruthy();
+    });
+
+    it("makes timestamps clickable", () => {
+      const onTimestampClick = vi.fn();
+      const { container } = render(
+        <NoteEditor
+          ariaLabel="Chords"
+          mode="plain"
+          onTimestampClick={onTimestampClick}
+          value={CHORDS}
+        />
+      );
+
+      const timestamp = container.querySelector(".cm-lp-time") as HTMLElement;
+      act(() => {
+        timestamp.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      });
+
+      expect(onTimestampClick).toHaveBeenCalledWith(80_000, null);
+    });
+
+    it("wraps lines again when it changes to preview", () => {
+      const { container, rerender } = render(
+        <NoteEditor ariaLabel="Chords" mode="plain" value={CHORDS} />
+      );
+
+      rerender(<NoteEditor ariaLabel="Chords" mode="preview" value={CHORDS} />);
+
+      expect(container.querySelector(".cm-lineWrapping")).toBeTruthy();
+      expect(container.querySelector(".cm-plain")).toBeNull();
+    });
+  });
 });

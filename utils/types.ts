@@ -95,7 +95,7 @@ export type UserMap = Record<string, users.BasicAccount>;
 export type NotesEditorMode = "preview" | "source";
 
 // Which of the playing track's texts the editor shows
-export type NotesTrackMode = "note" | "lyrics";
+export type NotesTrackMode = TrackNoteField;
 
 export type NotesSettings = {
   editorMode: NotesEditorMode;

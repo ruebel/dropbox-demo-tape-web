@@ -90,8 +90,8 @@ const editorTheme = EditorView.theme(
       padding: "1px 6px",
     },
 
-    // Source mode: the text as it is, in a monospace font
-    "&.cm-source .cm-content": {
+    // Source and plain modes: the text as it is, in a monospace font
+    "&.cm-source .cm-content, &.cm-plain .cm-content": {
       fontFamily: MONOSPACE,
       fontSize: "12px",
       // Shows "<!--" as typed, not as an arrow
@@ -102,7 +102,13 @@ const editorTheme = EditorView.theme(
   { dark: true }
 );
 
-export const noteEditorTheme = [editorTheme, syntaxHighlighting(highlightStyle)];
+export const noteEditorTheme = editorTheme;
+
+// Colors the markdown marks and text, for preview and source mode
+export const markdownHighlighting = syntaxHighlighting(highlightStyle);
 
 // Marks the editor for the source mode styles above
 export const sourceMode = EditorView.editorAttributes.of({ class: "cm-source" });
+
+// Marks the editor for the plain mode styles above
+export const plainModeClass = EditorView.editorAttributes.of({ class: "cm-plain" });

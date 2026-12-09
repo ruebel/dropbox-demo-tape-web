@@ -78,12 +78,13 @@ afterEach(() => {
 });
 
 describe("PlayerNotes", () => {
-  it("shows Notes and Lyrics buttons, without an editor", () => {
+  it("shows Notes, Lyrics, and Chords buttons, without an editor", () => {
     const store = makeStore();
     renderNotes(store);
 
     expect(screen.getByRole("button", { name: "Notes" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Lyrics" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Chords" })).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
@@ -108,6 +109,16 @@ describe("PlayerNotes", () => {
 
     expect(editorText("Lyrics for Intro")).toBe("Streetlights hum");
     expect(store.get(notesSettingsAtom).trackMode).toBe("lyrics");
+  });
+
+  it("opens the chords on a full screen", () => {
+    const store = makeStore();
+    renderNotes(store);
+
+    fireEvent.click(screen.getByRole("button", { name: "Chords" }));
+
+    expect(screen.getByRole("textbox", { name: "Chords for Intro" })).toBeTruthy();
+    expect(store.get(notesSettingsAtom).trackMode).toBe("chords");
   });
 
   it("always shows the notes in preview", () => {

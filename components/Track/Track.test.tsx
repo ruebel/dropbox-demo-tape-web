@@ -169,13 +169,17 @@ describe("Track", () => {
   });
 
   it.each([
-    { hasLyrics: false, hasNote: true, kind: "notes" },
-    { hasLyrics: true, hasNote: false, kind: "lyrics" },
-    { hasLyrics: true, hasNote: true, kind: "notes and lyrics" },
-  ])("marks a track that has $kind", ({ hasLyrics, hasNote, kind }) => {
+    { hasChords: false, hasLyrics: false, hasNote: true, kind: "notes" },
+    { hasChords: false, hasLyrics: true, hasNote: false, kind: "lyrics" },
+    { hasChords: true, hasLyrics: false, hasNote: false, kind: "chords" },
+    { hasChords: false, hasLyrics: true, hasNote: true, kind: "notes and lyrics" },
+    { hasChords: true, hasLyrics: true, hasNote: false, kind: "lyrics and chords" },
+    { hasChords: true, hasLyrics: true, hasNote: true, kind: "notes, lyrics, and chords" },
+  ])("marks a track that has $kind", ({ hasChords, hasLyrics, hasNote, kind }) => {
     render(
       <Provider store={createStore()}>
         <Track
+          hasChords={hasChords}
           hasLyrics={hasLyrics}
           hasNote={hasNote}
           index={1}
