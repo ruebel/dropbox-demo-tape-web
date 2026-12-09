@@ -1,3 +1,9 @@
+import {
+  acceptCompletion,
+  closeCompletion,
+  completionStatus,
+  currentCompletions,
+} from "@codemirror/autocomplete";
 import { deleteCharBackward } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
@@ -15,6 +21,19 @@ function typeAtEnd(view: EditorView, text: string) {
   act(() => {
     const end = view.state.doc.length;
     view.dispatch({ changes: { from: end, insert: text }, userEvent: "input.type" });
+  });
+}
+
+// Types at the end of the text and leaves the cursor after it, for the "@"
+// menu, which reads the text before the cursor
+function typeWithCursor(view: EditorView, text: string) {
+  act(() => {
+    const end = view.state.doc.length;
+    view.dispatch({
+      changes: { from: end, insert: text },
+      selection: { anchor: end + text.length },
+      userEvent: "input.type",
+    });
   });
 }
 
@@ -220,6 +239,71 @@ describe("NoteEditor", () => {
 
       expect(container.querySelector(".cm-lp-mention")).toBeNull();
       expect(container.querySelector(".cm-content")?.textContent).toBe(TAG);
+    });
+
+    describe("the @ menu", () => {
+      const PEOPLE = [
+        { accountId: SAM, name: "Sam Lee" },
+        { accountId: "dbid:alex", name: "Alex" },
+      ];
+
+      it("puts in a tag for the person the user picks", async () => {
+        const onChange = vi.fn();
+        const { container } = render(
+          <NoteEditor ariaLabel="Note" onChange={onChange} people={PEOPLE} value="Ask " />
+        );
+        const view = getView(container);
+        view.focus();
+
+        typeWithCursor(view, "@sa");
+        await waitFor(() => {
+          expect(currentCompletions(view.state).map((option) => option.label)).toEqual([
+            "Sam Lee",
+          ]);
+        });
+        // The menu ignores a pick for a moment after it opens, so a fast
+        // Enter does not pick by mistake
+        await waitFor(() => {
+          let isPicked = false;
+          act(() => {
+            isPicked = acceptCompletion(view);
+          });
+          expect(isPicked).toBe(true);
+        });
+
+        expect(onChange).toHaveBeenLastCalledWith(`Ask ${TAG} `);
+      });
+
+      it("closes with Escape without changing the text", async () => {
+        const { container } = render(
+          <NoteEditor ariaLabel="Note" people={PEOPLE} value="" />
+        );
+        const view = getView(container);
+        view.focus();
+
+        typeWithCursor(view, "@");
+        await waitFor(() => expect(completionStatus(view.state)).toBe("active"));
+        act(() => {
+          closeCompletion(view);
+        });
+
+        expect(completionStatus(view.state)).toBeNull();
+        expect(view.state.doc.toString()).toBe("@");
+      });
+
+      it("opens nothing in chords mode", async () => {
+        const { container } = render(
+          <NoteEditor ariaLabel="Chords" mode="plain" people={PEOPLE} value="" />
+        );
+        const view = getView(container);
+        view.focus();
+
+        typeWithCursor(view, "@");
+        // The menu waits a moment after typing before it opens
+        await new Promise((resolve) => setTimeout(resolve, 150));
+
+        expect(completionStatus(view.state)).toBeNull();
+      });
     });
   });
 

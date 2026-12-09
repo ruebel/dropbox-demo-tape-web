@@ -16,6 +16,7 @@ import {
   trackIdsFacet,
 } from "./livePreview";
 import { markdownLanguage } from "./markdown";
+import { mentionMenu, MentionPerson, peopleFacet } from "./mentionMenu";
 import { markdownHighlighting, noteEditorTheme, plainModeClass, sourceMode } from "./theme";
 
 // "preview" and "source" edit markdown. "plain" edits text that is not
@@ -40,6 +41,8 @@ type NoteEditorProps = {
   // Makes timestamps such as "1:20" clickable in preview. Gets the time and,
   // with `tracks`, the track whose section the timestamp is in.
   onTimestampClick?: (ms: number, trackId: string | null) => void;
+  // The people that typing "@" lists, in preview and source mode
+  people?: readonly MentionPerson[];
   placeholder?: string;
   readOnly?: boolean;
   // The playlist's tracks, for a text with a section per track. In preview,
@@ -108,6 +111,9 @@ function syncWithValue(view: EditorView, value: string, previous?: string) {
   });
 }
 
+// The same empty list each render, so the editor keeps its settings
+const NO_PEOPLE: readonly MentionPerson[] = [];
+
 function modeExtension(mode: NoteEditorMode) {
   if (mode === "plain") return [plainModeClass, timestampsOnly];
 
@@ -115,6 +121,7 @@ function modeExtension(mode: NoteEditorMode) {
     markdownLanguage,
     markdownHighlighting,
     EditorView.lineWrapping,
+    mentionMenu,
     mode === "source" ? sourceMode : livePreview,
   ];
 }
@@ -135,6 +142,7 @@ export function NoteEditor({
   onChange,
   onFocus,
   onTimestampClick,
+  people = NO_PEOPLE,
   placeholder = "",
   readOnly = false,
   tracks,
@@ -148,6 +156,7 @@ export function NoteEditor({
     ariaLabel: new Compartment(),
     currentAccount: new Compartment(),
     mode: new Compartment(),
+    people: new Compartment(),
     placeholder: new Compartment(),
     readOnly: new Compartment(),
     timestamps: new Compartment(),
@@ -164,6 +173,7 @@ export function NoteEditor({
     onChange,
     onFocus,
     onTimestampClick,
+    people,
     placeholder,
     readOnly,
     tracks,
@@ -179,6 +189,7 @@ export function NoteEditor({
       onChange,
       onFocus,
       onTimestampClick,
+      people,
       placeholder,
       readOnly,
       tracks,
@@ -205,6 +216,7 @@ export function NoteEditor({
           compartments.currentAccount.of(
             currentAccountFacet.of(props.currentAccountId ?? null)
           ),
+          compartments.people.of(peopleFacet.of(props.people)),
           compartments.trackIds.of(trackIdsFacet.of(getTrackIds(props.tracks))),
           compartments.timestamps.of(
             timestampsFacet.of(getTimestampOptions(propsRef, props.tracks))
@@ -285,6 +297,12 @@ export function NoteEditor({
       ),
     });
   }, [compartments, currentAccountId]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: compartments.people.reconfigure(peopleFacet.of(people)),
+    });
+  }, [compartments, people]);
 
   useEffect(() => {
     viewRef.current?.dispatch({

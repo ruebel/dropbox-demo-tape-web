@@ -92,6 +92,26 @@ const editorTheme = EditorView.theme(
     },
     // A tag of the current user
     ".cm-lp-mentionMe": { background: "var(--highlight)", color: "var(--background)" },
+    // The "@" menu
+    ".cm-tooltip.cm-tooltip-autocomplete": {
+      background: "var(--background-light)",
+      border: "1px solid var(--disabled)",
+      borderRadius: "6px",
+      overflow: "hidden",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul": {
+      fontFamily: "inherit",
+      maxHeight: "12em",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > li": {
+      color: "var(--secondary)",
+      padding: "4px 10px",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": {
+      background: "var(--highlight-dark)",
+      color: "var(--primary)",
+    },
+    ".cm-completionMatchedText": { color: "var(--highlight)", textDecoration: "none" },
     // The line of a hidden track comment takes no space
     ".cm-lp-collapsed": { fontSize: "0", lineHeight: "0" },
     ".cm-lp-trackLabel": {
