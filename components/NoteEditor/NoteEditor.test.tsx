@@ -1,3 +1,4 @@
+import { deleteCharBackward } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -171,6 +172,55 @@ describe("NoteEditor", () => {
     const { container } = render(<NoteEditor ariaLabel="Note" value="**bold**" />);
 
     expect(container.querySelector(".cm-content")?.textContent).toBe("bold");
+  });
+
+  describe("tags", () => {
+    const SAM = "dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc";
+    const TAG = `@[Sam Lee](${SAM})`;
+
+    it("shows a tag as a chip with the person's name", () => {
+      const { container } = render(<NoteEditor ariaLabel="Note" value={`Ask ${TAG}`} />);
+
+      const chip = container.querySelector(".cm-lp-mention") as HTMLElement;
+      expect(chip.textContent).toBe("@Sam Lee");
+      expect(chip.classList.contains("cm-lp-mentionMe")).toBe(false);
+      expect(container.querySelector(".cm-content")?.textContent).toBe("Ask @Sam Lee");
+    });
+
+    it("highlights a tag of the current user", () => {
+      const { container, rerender } = render(
+        <NoteEditor ariaLabel="Note" value={TAG} />
+      );
+
+      rerender(<NoteEditor ariaLabel="Note" currentAccountId={SAM} value={TAG} />);
+
+      const chip = container.querySelector(".cm-lp-mention") as HTMLElement;
+      expect(chip.classList.contains("cm-lp-mentionMe")).toBe(true);
+    });
+
+    it("removes the whole tag with one Backspace", () => {
+      const onChange = vi.fn();
+      const { container } = render(
+        <NoteEditor ariaLabel="Note" onChange={onChange} value={`Ask ${TAG}`} />
+      );
+      const view = getView(container);
+
+      act(() => {
+        view.dispatch({ selection: { anchor: view.state.doc.length } });
+        deleteCharBackward(view);
+      });
+
+      expect(onChange).toHaveBeenCalledWith("Ask ");
+    });
+
+    it("shows the token as it is in source mode", () => {
+      const { container } = render(
+        <NoteEditor ariaLabel="Note" mode="source" value={TAG} />
+      );
+
+      expect(container.querySelector(".cm-lp-mention")).toBeNull();
+      expect(container.querySelector(".cm-content")?.textContent).toBe(TAG);
+    });
   });
 
   it("does not let the user edit a read-only editor", () => {

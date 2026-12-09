@@ -3,8 +3,11 @@ import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 
 import {
+  buildMentionDecorations,
   buildPreviewDecorations,
   CheckboxWidget,
+  currentAccountFacet,
+  MentionWidget,
   NOT_IN_PLAYLIST,
   TimestampOptions,
   timestampsFacet,
@@ -255,5 +258,73 @@ describe("buildPreviewDecorations", () => {
         ]);
       });
     });
+  });
+});
+
+describe("buildMentionDecorations", () => {
+  const SAM = "dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc";
+  const ALEX = "dbid:AAB_x-2";
+
+  /**
+   * Lists each chip as "Name" or "Name (me)", with the text it replaces
+   */
+  function describeChips(text: string, currentAccountId: string | null = null) {
+    const state = EditorState.create({
+      doc: text,
+      extensions: [markdownLanguage, currentAccountFacet.of(currentAccountId)],
+    });
+    ensureSyntaxTree(state, state.doc.length, 5000);
+
+    const chips: string[] = [];
+    buildMentionDecorations(state, [{ from: 0, to: state.doc.length }]).between(
+      0,
+      state.doc.length,
+      (from, to, decoration) => {
+        const widget = decoration.spec.widget as MentionWidget;
+        const me = widget.isCurrentUser ? " (me)" : "";
+        chips.push(`${widget.name}${me}: ${state.doc.sliceString(from, to)}`);
+      }
+    );
+    return chips;
+  }
+
+  it("shows each tag as a chip with the person's name", () => {
+    const text = `Ask @[Sam Lee](${SAM}) and **@[Alex](${ALEX})**`;
+
+    expect(describeChips(text)).toEqual([
+      `Sam Lee: @[Sam Lee](${SAM})`,
+      `Alex: @[Alex](${ALEX})`,
+    ]);
+  });
+
+  it("marks the current user's tags", () => {
+    const text = `@[Sam Lee](${SAM}) @[Alex](${ALEX})`;
+
+    expect(describeChips(text, ALEX)).toEqual([
+      `Sam Lee: @[Sam Lee](${SAM})`,
+      `Alex (me): @[Alex](${ALEX})`,
+    ]);
+  });
+
+  it("skips links, tags in code, and tokens without an account id", () => {
+    const text = `[Sam](https://x.com) \`@[Sam](${SAM})\` @[Sam](https://x.com)`;
+
+    expect(describeChips(text)).toEqual([]);
+  });
+});
+
+describe("tags in buildPreviewDecorations", () => {
+  const SAM = "dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc";
+
+  it("does not read a tag as a link", () => {
+    expect(describeDecorations(`Ask @[Sam Lee](${SAM})`)).toEqual([]);
+  });
+
+  it("does not mark a time in a tag's name as a timestamp", () => {
+    const timestamps = { onClick: () => {}, tracks: null };
+
+    expect(describeDecorations(`@[Sam 1:20](${SAM}) at 0:30`, { timestamps })).toEqual([
+      "time 0:30 30000",
+    ]);
   });
 });

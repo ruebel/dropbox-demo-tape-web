@@ -2,6 +2,8 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
+import { mentionTag } from "./markdown";
+
 const MONOSPACE = "ui-monospace, SFMono-Regular, Menlo, monospace";
 
 /**
@@ -23,6 +25,8 @@ const highlightStyle = HighlightStyle.define([
   { color: "var(--muted)", tag: tags.url },
   { color: "var(--highlight)", tag: tags.link },
   { color: "#6b7480", tag: tags.comment },
+  // A tag of a person in source mode. Preview shows a chip instead.
+  { color: "var(--highlight)", tag: mentionTag },
 ]);
 
 const editorTheme = EditorView.theme(
@@ -80,6 +84,14 @@ const editorTheme = EditorView.theme(
       letterSpacing: "0.06em",
       textTransform: "uppercase",
     },
+    ".cm-lp-mention": {
+      background: "var(--bg-highlight)",
+      borderRadius: "4px",
+      color: "var(--highlight)",
+      padding: "0 3px",
+    },
+    // A tag of the current user
+    ".cm-lp-mentionMe": { background: "var(--highlight)", color: "var(--background)" },
     // The line of a hidden track comment takes no space
     ".cm-lp-collapsed": { fontSize: "0", lineHeight: "0" },
     ".cm-lp-trackLabel": {

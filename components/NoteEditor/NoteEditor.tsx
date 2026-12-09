@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getLineChanges, mergeLines } from "@/utils/lineMerge";
 import { TrackRef } from "@/utils/trackNotes";
 import {
+  currentAccountFacet,
   livePreview,
   TimestampOptions,
   timestampsFacet,
@@ -25,6 +26,8 @@ type NoteEditorProps = {
   // The editor's name for screen readers, such as "Note for Intro"
   ariaLabel: string;
   className?: string;
+  // The current user's account id. In preview, their tags are highlighted.
+  currentAccountId?: string;
   // "preview" hides markdown marks except on the cursor's line. "source"
   // shows the text as it is. "plain" shows the text as it is in a
   // monospace font, without markdown colors, and scrolls long lines
@@ -126,6 +129,7 @@ function modeExtension(mode: NoteEditorMode) {
 export function NoteEditor({
   ariaLabel,
   className,
+  currentAccountId,
   mode = "preview",
   onBlur,
   onChange,
@@ -142,6 +146,7 @@ export function NoteEditor({
   // so it changes without making a new editor
   const [compartments] = useState(() => ({
     ariaLabel: new Compartment(),
+    currentAccount: new Compartment(),
     mode: new Compartment(),
     placeholder: new Compartment(),
     readOnly: new Compartment(),
@@ -153,6 +158,7 @@ export function NoteEditor({
   // The latest props, for the editor's listeners and its first state
   const propsRef = useRef({
     ariaLabel,
+    currentAccountId,
     mode,
     onBlur,
     onChange,
@@ -167,6 +173,7 @@ export function NoteEditor({
   useEffect(() => {
     propsRef.current = {
       ariaLabel,
+      currentAccountId,
       mode,
       onBlur,
       onChange,
@@ -194,6 +201,9 @@ export function NoteEditor({
           compartments.placeholder.of(placeholderText(props.placeholder)),
           compartments.ariaLabel.of(
             EditorView.contentAttributes.of({ "aria-label": props.ariaLabel })
+          ),
+          compartments.currentAccount.of(
+            currentAccountFacet.of(props.currentAccountId ?? null)
           ),
           compartments.trackIds.of(trackIdsFacet.of(getTrackIds(props.tracks))),
           compartments.timestamps.of(
@@ -267,6 +277,14 @@ export function NoteEditor({
       ),
     });
   }, [ariaLabel, compartments]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: compartments.currentAccount.reconfigure(
+        currentAccountFacet.of(currentAccountId ?? null)
+      ),
+    });
+  }, [compartments, currentAccountId]);
 
   useEffect(() => {
     viewRef.current?.dispatch({

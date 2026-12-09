@@ -9,6 +9,7 @@ import {
   WidgetType,
 } from "@codemirror/view";
 
+import { readMentionAt } from "@/utils/mentions";
 import { findTimestamps } from "@/utils/timestamps";
 import { getTrackIdFromLine, getTrackSections, TrackRef } from "@/utils/trackNotes";
 
@@ -51,6 +52,13 @@ export const timestampsFacet = Facet.define<
   combine: (values) => (values.length ? values[values.length - 1] : null),
 });
 
+/**
+ * The current user's account id. In preview, their tags are highlighted.
+ */
+export const currentAccountFacet = Facet.define<string | null, string | null>({
+  combine: (values) => (values.length ? values[values.length - 1] : null),
+});
+
 // Syntax nodes whose text is not prose, so a time in them is not a timestamp
 const NOT_PROSE = new Set([
   "CodeBlock",
@@ -58,6 +66,7 @@ const NOT_PROSE = new Set([
   "FencedCode",
   "HTMLBlock",
   "InlineCode",
+  "Mention",
   "URL",
 ]);
 
@@ -166,6 +175,58 @@ class LabelWidget extends WidgetType {
 }
 
 export const NOT_IN_PLAYLIST = "Not in this playlist";
+
+export class MentionWidget extends WidgetType {
+  constructor(
+    readonly name: string,
+    readonly isCurrentUser: boolean
+  ) {
+    super();
+  }
+
+  eq(other: MentionWidget) {
+    return other.name === this.name && other.isCurrentUser === this.isCurrentUser;
+  }
+
+  toDOM() {
+    const chip = document.createElement("span");
+    chip.className = this.isCurrentUser ? "cm-lp-mention cm-lp-mentionMe" : "cm-lp-mention";
+    chip.textContent = `@${this.name}`;
+    return chip;
+  }
+}
+
+/**
+ * Shows each tag of a person in `ranges` as a chip with their name. Unlike
+ * other marks, a tag stays a chip on the cursor's line, because its account
+ * id means nothing to the reader.
+ */
+export function buildMentionDecorations(
+  state: EditorState,
+  ranges: readonly { from: number; to: number }[]
+): DecorationSet {
+  const currentAccountId = state.facet(currentAccountFacet);
+  const decorations: Range<Decoration>[] = [];
+
+  for (const { from, to } of ranges) {
+    syntaxTree(state).iterate({
+      from,
+      to,
+      enter(node) {
+        if (node.name !== "Mention") return;
+        const mention = readMentionAt(state.doc.sliceString(node.from, node.to), 0);
+        if (!mention) return;
+        decorations.push(
+          Decoration.replace({
+            widget: new MentionWidget(mention.name, mention.accountId === currentAccountId),
+          }).range(node.from, node.to)
+        );
+      },
+    });
+  }
+
+  return Decoration.set(decorations, true);
+}
 
 type PreviewOptions = {
   // Line numbers with the cursor, whose marks stay visible
@@ -377,6 +438,39 @@ const livePreviewPlugin = ViewPlugin.fromClass(
 );
 
 /**
+ * The tag chips. Each chip is atomic: the cursor moves over it in one step,
+ * and one Backspace or Delete removes the whole tag.
+ */
+const mentionChips = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+
+    constructor(view: EditorView) {
+      this.decorations = buildMentionDecorations(view.state, view.visibleRanges);
+    }
+
+    update(update: ViewUpdate) {
+      if (
+        update.docChanged ||
+        update.viewportChanged ||
+        syntaxTree(update.startState) !== syntaxTree(update.state) ||
+        update.startState.facet(currentAccountFacet) !==
+          update.state.facet(currentAccountFacet)
+      ) {
+        this.decorations = buildMentionDecorations(update.state, update.view.visibleRanges);
+      }
+    }
+  },
+  {
+    decorations: (plugin) => plugin.decorations,
+    provide: (plugin) =>
+      EditorView.atomicRanges.of(
+        (view) => view.plugin(plugin)?.decorations ?? Decoration.none
+      ),
+  }
+);
+
+/**
  * Turns "[ ]" into "[x]" and back when the user clicks a task's checkbox
  */
 const checkboxClicks = EditorView.domEventHandlers({
@@ -415,7 +509,12 @@ const timestampClicks = EditorView.domEventHandlers({
   },
 });
 
-export const livePreview = [livePreviewPlugin, checkboxClicks, timestampClicks];
+export const livePreview = [
+  livePreviewPlugin,
+  mentionChips,
+  checkboxClicks,
+  timestampClicks,
+];
 
 /**
  * Only the clickable timestamps, for text that is not markdown, such as

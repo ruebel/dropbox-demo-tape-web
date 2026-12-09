@@ -19,6 +19,8 @@ export type Mention = {
 // Matches "@[Sam Lee](dbid:AAH4f99T0taONIb-OurWxbNQ6ywGRopQngc)": a name
 // without brackets or line breaks, then a Dropbox account id
 const MENTION_PATTERN = /@\[([^[\]\n]+)\]\((dbid:[\w-]+)\)/g;
+// The same pattern, matched only where the search starts
+const MENTION_AT_POS = new RegExp(MENTION_PATTERN.source, "y");
 
 /**
  * The token that tags a person. Brackets in the name become parentheses,
@@ -39,6 +41,16 @@ export function findMentions(text: string): Mention[] {
     name: match[1],
     to: match.index + match[0].length,
   }));
+}
+
+/**
+ * The tag that starts at `pos`, or null
+ */
+export function readMentionAt(text: string, pos: number): Mention | null {
+  MENTION_AT_POS.lastIndex = pos;
+  const match = MENTION_AT_POS.exec(text);
+  if (!match) return null;
+  return { accountId: match[2], from: pos, name: match[1], to: pos + match[0].length };
 }
 
 /**
