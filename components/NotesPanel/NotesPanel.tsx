@@ -4,6 +4,7 @@ import { IconButton } from "@/components/IconButton/IconButton";
 import { CloseIcon } from "@/components/icons/CloseIcon";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
 import { useAutoSaveNotes } from "@/hooks/useAutoSaveNotes";
+import { useIsPhone } from "@/hooks/useIsPhone";
 import { useRefreshTrackNotes } from "@/hooks/useRefreshTrackNotes";
 import { useWarnUnsavedNotes } from "@/hooks/useWarnUnsavedNotes";
 import { playingPlaylistIdAtom } from "@/state/audio";
@@ -23,26 +24,6 @@ const EDITOR_MODES: { label: string; value: NotesEditorMode }[] = [
   { label: "Preview", value: "preview" },
   { label: "Source", value: "source" },
 ];
-
-// The screens where the panel is hidden (see .panel in the CSS)
-const PHONE_QUERY = "(max-width: 768px)";
-
-function subscribeToPhone(onChange: () => void) {
-  const query = window.matchMedia?.(PHONE_QUERY);
-  query?.addEventListener("change", onChange);
-  return () => query?.removeEventListener("change", onChange);
-}
-
-/**
- * Whether the screen is a phone's, where the CSS hides the panel
- */
-function useIsPhone() {
-  return useSyncExternalStore(
-    subscribeToPhone,
-    () => window.matchMedia?.(PHONE_QUERY).matches ?? false,
-    () => false
-  );
-}
 
 function subscribeToResize(onChange: () => void) {
   window.addEventListener("resize", onChange);
