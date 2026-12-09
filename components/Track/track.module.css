@@ -125,6 +125,16 @@
   --tooltip-display: none;
 }
 
+/* Someone else changed a text since the user saw it */
+.notesIconUnread {
+  color: var(--highlight);
+}
+
+/* One change per line in the Tooltip */
+.tooltipLine {
+  display: block;
+}
+
 /* Shows the Tooltip that says what the track has */
 .notesIcon:hover {
   --tooltip-display: block;

@@ -24,6 +24,26 @@ const EDITOR_MODES: { label: string; value: NotesEditorMode }[] = [
   { label: "Source", value: "source" },
 ];
 
+// The screens where the panel is hidden (see .panel in the CSS)
+const PHONE_QUERY = "(max-width: 768px)";
+
+function subscribeToPhone(onChange: () => void) {
+  const query = window.matchMedia?.(PHONE_QUERY);
+  query?.addEventListener("change", onChange);
+  return () => query?.removeEventListener("change", onChange);
+}
+
+/**
+ * Whether the screen is a phone's, where the CSS hides the panel
+ */
+function useIsPhone() {
+  return useSyncExternalStore(
+    subscribeToPhone,
+    () => window.matchMedia?.(PHONE_QUERY).matches ?? false,
+    () => false
+  );
+}
+
 function subscribeToResize(onChange: () => void) {
   window.addEventListener("resize", onChange);
   return () => window.removeEventListener("resize", onChange);
@@ -51,7 +71,8 @@ type NotesPanelProps = {
  * The side panel on the playlist page, with the playing track's notes.
  * Downloads the page's playlist again when it mounts, for the track list's
  * notes icons, and the playing track's playlist when that is another
- * playlist. Hidden on phones.
+ * playlist. Shows nothing on phones, so a text no one can see does not
+ * count as seen.
  */
 export function NotesPanel({ playlistId }: NotesPanelProps) {
   const [settings, setSettings] = useAtom(notesSettingsAtom);
@@ -61,6 +82,7 @@ export function NotesPanel({ playlistId }: NotesPanelProps) {
   // the local cache is not written on every pointer move.
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const maxWidth = useMaxWidth();
+  const isPhone = useIsPhone();
   useRefreshTrackNotes(playlistId);
   useRefreshTrackNotes(
     playingPlaylistId && playingPlaylistId !== playlistId ? playingPlaylistId : null
@@ -68,7 +90,7 @@ export function NotesPanel({ playlistId }: NotesPanelProps) {
   useAutoSaveNotes([playlistId, playingPlaylistId]);
   useWarnUnsavedNotes([playlistId, playingPlaylistId]);
 
-  if (!settings.isPanelOpen) return null;
+  if (!settings.isPanelOpen || isPhone) return null;
 
   // A smaller window makes the panel narrower without changing the saved width
   const width = Math.min(Math.max(dragWidth ?? settings.panelWidth, MIN_WIDTH), maxWidth);

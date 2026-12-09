@@ -4,15 +4,22 @@ import { dbxAtom } from "@/state/dropbox";
 import { playlistAtom, refreshPlaylistAtom, updatePlaylistAtom } from "@/state/playlists";
 import { currentUserAtom } from "@/state/users";
 import { applyLegacyNotes } from "@/utils/legacyNotes";
+import { NoteChange } from "@/utils/noteChanges";
 import {
   applyNoteEdits,
+  applySeenMarks,
+  getEntry,
   getEntryKey,
   getEntryText,
+  getSeenMark,
+  isUnread,
   NoteConflictItem,
   NoteEdit,
+  SeenMarks,
   TRACK_NOTE_FIELDS,
+  withSeenBaseline,
 } from "@/utils/playlistNotes";
-import { TrackNoteField } from "@/utils/types";
+import { PlaylistData, TrackNoteField } from "@/utils/types";
 import { atom, Getter, Setter } from "jotai";
 import { atomFamily } from "jotai-family";
 
@@ -21,6 +28,10 @@ import { atomFamily } from "jotai-family";
  * saved text is in the cached playlist. Edits wait in `drafts` until a save
  * writes them to the playlist file. A download of the playlist never touches
  * the drafts, so it cannot drop what the user typed.
+ *
+ * Read marks (see `readBy` in PlaylistData) work the same way: an entry the
+ * user saw waits in `seen` until a save writes it. The app counts it as seen
+ * at once.
  */
 
 // An edit that is not saved yet. `base` is the saved text the user started
@@ -41,7 +52,11 @@ export type TrackNotesState = {
   // The last save error, cleared when a save works
   error: unknown;
   isRefreshing: boolean;
+  // True while a save of drafts runs. A save of only read marks does not
+  // count, because the user did not change anything.
   isSaving: boolean;
+  // Read marks that are not saved yet, by entry key
+  seen: SeenMarks;
 };
 
 const INITIAL_STATE: TrackNotesState = {
@@ -50,6 +65,7 @@ const INITIAL_STATE: TrackNotesState = {
   error: null,
   isRefreshing: false,
   isSaving: false,
+  seen: {},
 };
 
 /**
@@ -67,6 +83,87 @@ export const trackNotesStateAtom = atomFamily((playlistId: string) => {
 export function hasUnsavedTrackNotes(state: TrackNotesState) {
   return Object.keys(state.drafts).length > 0;
 }
+
+/**
+ * Whether the user saw entries that are not saved as seen yet
+ */
+export function hasUnsavedSeenMarks(state: TrackNotesState) {
+  return Object.keys(state.seen).length > 0;
+}
+
+/**
+ * The playlist data with the user's unsaved read marks in `readBy`
+ */
+function withUnsavedMarks(data: PlaylistData, accountId: string, seen: SeenMarks) {
+  if (Object.keys(seen).length === 0) return data;
+  return applySeenMarks(data, accountId, seen) ?? data;
+}
+
+/**
+ * The texts someone else changed since the user saw them, by track id.
+ * Tracks with none are not in the map. Empty before the user is known.
+ */
+export const unreadFieldsAtom = atomFamily((playlistId: string) =>
+  atom((get) => {
+    const unread = new Map<string, TrackNoteField[]>();
+    const playlist = get(playlistAtom(playlistId));
+    const accountId = get(currentUserAtom)?.account_id;
+    if (!playlist || !accountId) return unread;
+
+    const { seen } = get(trackNotesStateAtom(playlistId));
+    const data = withUnsavedMarks(playlist.data, accountId, seen);
+    for (const trackId of Object.keys(data.trackNotes ?? {})) {
+      const fields = TRACK_NOTE_FIELDS.filter((field) =>
+        isUnread(data, accountId, trackId, field)
+      );
+      if (fields.length) unread.set(trackId, fields);
+    }
+    return unread;
+  })
+);
+
+/**
+ * Who changed each unread text and when, by track id. Tracks without
+ * unread texts are not in the map.
+ */
+export const unreadChangesAtom = atomFamily((playlistId: string) =>
+  atom((get) => {
+    const changes = new Map<string, NoteChange[]>();
+    const data = get(playlistAtom(playlistId))?.data;
+    if (!data) return changes;
+
+    get(unreadFieldsAtom(playlistId)).forEach((fields, trackId) => {
+      const list = fields.flatMap((field) => {
+        const entry = getEntry(data, trackId, field);
+        return entry ? [{ field, updatedAt: entry.updatedAt, updatedBy: entry.updatedBy }] : [];
+      });
+      if (list.length) changes.set(trackId, list);
+    });
+    return changes;
+  })
+);
+
+type SeenEntry = {
+  field: TrackNoteField;
+  playlistId: string;
+  trackId: string;
+};
+
+/**
+ * Records that the user saw one of a track's texts as it is now. Does
+ * nothing when it is not unread.
+ */
+export const markSeenAtom = atom(null, (get, set, { field, playlistId, trackId }: SeenEntry) => {
+  const playlist = get(playlistAtom(playlistId));
+  const accountId = get(currentUserAtom)?.account_id;
+  if (!playlist || !accountId) return;
+
+  const stateAtom = trackNotesStateAtom(playlistId);
+  const { seen } = get(stateAtom);
+  const data = withUnsavedMarks(playlist.data, accountId, seen);
+  const mark = getSeenMark(data, accountId, trackId, field);
+  if (mark) set(stateAtom, (state) => ({ ...state, seen: { ...state.seen, ...mark } }));
+});
 
 // A track's texts as the editors show them, with the drafts
 export type TrackTexts = Partial<Record<TrackNoteField, string>>;
@@ -135,9 +232,10 @@ export const editTrackNoteAtom = atom(
 const notesSaveQueuesAtom = atom(() => new Map<string, Promise<void>>());
 
 /**
- * Saves a playlist's drafts in its playlist file. Saves to the same
- * playlist run one at a time, and each one takes the drafts there are when
- * it starts. Never throws: a failed save keeps the drafts and sets `error`.
+ * Saves a playlist's drafts and read marks in its playlist file. Saves to
+ * the same playlist run one at a time, and each one takes the drafts and
+ * marks there are when it starts. Never throws: a failed save keeps them,
+ * and sets `error` when there were drafts.
  *
  * A text someone else changed since the user started from it keeps their
  * version: the user's text goes in `conflicts` and its draft is dropped, so
@@ -158,11 +256,13 @@ export const saveTrackNotesAtom = atom(null, (get, set, playlistId: string) => {
 
 async function saveNow(get: Getter, set: Setter, playlistId: string) {
   const stateAtom = trackNotesStateAtom(playlistId);
-  const drafts = get(stateAtom).drafts;
+  const { drafts, seen } = get(stateAtom);
   const edits: NoteEdit[] = Object.values(drafts);
-  if (edits.length === 0) return;
+  const hasDrafts = edits.length > 0;
+  const hasMarks = Object.keys(seen).length > 0;
+  if (!hasDrafts && !hasMarks) return;
 
-  set(stateAtom, (state) => ({ ...state, isSaving: true }));
+  if (hasDrafts) set(stateAtom, (state) => ({ ...state, isSaving: true }));
 
   try {
     const accountId = get(currentUserAtom)?.account_id;
@@ -179,7 +279,10 @@ async function saveNow(get: Getter, set: Setter, playlistId: string) {
           now: new Date().toISOString(),
         });
         conflicts = result.conflicts;
-        return result.data && { ...latest, data: result.data };
+        const edited = result.data ?? latest.data;
+        const marked = hasMarks ? applySeenMarks(edited, accountId, seen) : undefined;
+        const data = marked ?? result.data;
+        return data && { ...latest, data };
       },
     });
 
@@ -204,11 +307,25 @@ async function saveNow(get: Getter, set: Setter, playlistId: string) {
           next[key] = { ...current, base };
         }
       }
-      return { ...state, conflicts: newConflicts, drafts: next, error: null, isSaving: false };
+
+      // A mark that changed during the save is for a newer version
+      const nextSeen = { ...state.seen };
+      for (const [key, updatedAt] of Object.entries(seen)) {
+        if (nextSeen[key] === updatedAt) delete nextSeen[key];
+      }
+
+      return {
+        ...state,
+        conflicts: newConflicts,
+        drafts: next,
+        error: hasDrafts ? null : state.error,
+        isSaving: hasDrafts ? false : state.isSaving,
+        seen: nextSeen,
+      };
     });
   } catch (error) {
     logError(error as Error);
-    set(stateAtom, (state) => ({ ...state, error, isSaving: false }));
+    if (hasDrafts) set(stateAtom, (state) => ({ ...state, error, isSaving: false }));
   }
 }
 
@@ -225,9 +342,11 @@ const refreshesAtom = atom(() => new Map<string, Promise<void>>());
 /**
  * Downloads a playlist again, to show notes someone else saved since the
  * last sync. A playlist still linked to an old markdown notes file gets the
- * file's notes, and the file is deleted. A refresh that is already running
- * is not started again. Never throws: a failed refresh is logged and keeps
- * the cached playlist.
+ * file's notes, and the file is deleted. A user who has never opened the
+ * playlist's notes gets a `readBy` record with every entry seen, so only
+ * later changes show as unread. A refresh that is already running is not
+ * started again. Never throws: a failed refresh is logged and keeps the
+ * cached playlist.
  */
 export const refreshTrackNotesAtom = atom(null, (get, set, playlistId: string) => {
   const refreshes = get(refreshesAtom);
@@ -241,6 +360,7 @@ export const refreshTrackNotesAtom = atom(null, (get, set, playlistId: string) =
     try {
       const playlist = await set(refreshPlaylistAtom, playlistId);
       if (playlist.data.notes) await convertNotesFile(get, set, playlistId);
+      await addSeenBaseline(get, set, playlistId);
     } catch (error) {
       logError(error as Error);
     } finally {
@@ -284,4 +404,20 @@ async function convertNotesFile(get: Getter, set: Setter, playlistId: string) {
   });
 
   if (file) await deleteNotes(dbx, link.id);
+}
+
+/**
+ * Saves a `readBy` record with every entry seen for a user who has none
+ */
+async function addSeenBaseline(get: Getter, set: Setter, playlistId: string) {
+  const accountId = get(currentUserAtom)?.account_id;
+  if (!accountId) return;
+
+  await set(updatePlaylistAtom, {
+    playlistId,
+    update: (latest) => {
+      const data = withSeenBaseline(latest.data, accountId);
+      return data && { ...latest, data };
+    },
+  });
 }

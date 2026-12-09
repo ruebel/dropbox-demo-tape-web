@@ -319,6 +319,78 @@ describe("NotesPanel", () => {
     });
   });
 
+  describe("unread changes", () => {
+    // The user saw the intro's note and lyrics before the band changed them
+    function makeUnreadStore() {
+      const old = "2026-11-01T10:00:00.000Z";
+      return makeStore({
+        ...DEMOS,
+        data: { ...DEMOS.data, readBy: { "dbid:me": { "id:intro:lyrics": old, "id:intro:note": old } } },
+      });
+    }
+
+    it("marks the shown note as seen, and puts a dot on the other unread text", () => {
+      const store = makeUnreadStore();
+      play(store);
+      renderPanel(store);
+
+      expect(screen.getByRole("button", { name: "Notes" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Lyrics, unread" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Chords" })).toBeTruthy();
+      expect(store.get(trackNotesStateAtom(DEMOS.meta.id)).seen).toEqual({
+        "id:intro:note": "2026-12-01T10:00:00.000Z",
+      });
+    });
+
+    it("marks the lyrics as seen when the user opens them", () => {
+      const store = makeUnreadStore();
+      play(store);
+      renderPanel(store);
+
+      fireEvent.click(screen.getByRole("button", { name: "Lyrics, unread" }));
+
+      expect(screen.getByRole("button", { name: "Lyrics" })).toBeTruthy();
+      expect(Object.keys(store.get(trackNotesStateAtom(DEMOS.meta.id)).seen)).toEqual([
+        "id:intro:note",
+        "id:intro:lyrics",
+      ]);
+    });
+
+    it("does not mark a text as seen while the page is hidden", () => {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+      try {
+        const store = makeUnreadStore();
+        play(store);
+        renderPanel(store);
+
+        expect(screen.getByRole("button", { name: "Notes, unread" })).toBeTruthy();
+        expect(store.get(trackNotesStateAtom(DEMOS.meta.id)).seen).toEqual({});
+      } finally {
+        vi.restoreAllMocks();
+      }
+    });
+
+    it("shows nothing on a phone, so nothing counts as seen", () => {
+      const matchMedia = vi.fn().mockReturnValue({
+        addEventListener: vi.fn(),
+        matches: true,
+        removeEventListener: vi.fn(),
+      });
+      Object.assign(window, { matchMedia });
+      try {
+        const store = makeUnreadStore();
+        play(store);
+        renderPanel(store);
+
+        expect(matchMedia).toHaveBeenCalledWith("(max-width: 768px)");
+        expect(screen.queryByRole("complementary")).toBeNull();
+        expect(store.get(trackNotesStateAtom(DEMOS.meta.id)).seen).toEqual({});
+      } finally {
+        Object.assign(window, { matchMedia: undefined });
+      }
+    });
+  });
+
   describe("saving", () => {
     it("shows a spinner, read as Saving, while a save runs", () => {
       const store = makeStore();

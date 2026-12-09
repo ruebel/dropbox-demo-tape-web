@@ -201,6 +201,43 @@ describe("Track", () => {
     );
   });
 
+  it("colors the notes icon and lists the unread changes, one per line", () => {
+    const changes = [
+      "Chords updated by Alex Kim on Dec 9",
+      "Notes updated by Sam Lee on Dec 7",
+    ];
+    render(
+      <Provider store={createStore()}>
+        <Track
+          hasNote={true}
+          index={1}
+          onClick={() => {}}
+          track={makeTrack()}
+          unreadChanges={changes}
+        />
+      </Provider>
+    );
+
+    const icon = screen.getByRole("button").querySelector("[class*=notesIcon]");
+    expect(icon?.className).toContain("notesIconUnread");
+    const lines = icon?.querySelectorAll("[role=tooltip] [class*=tooltipLine]") ?? [];
+    expect([...lines].map((line) => line.textContent)).toEqual(changes);
+    expect(icon?.querySelector("[class*=visuallyHidden]")?.textContent).toBe(
+      ", Chords updated by Alex Kim on Dec 9; Notes updated by Sam Lee on Dec 7"
+    );
+  });
+
+  it("does not color the notes icon without unread changes", () => {
+    render(
+      <Provider store={createStore()}>
+        <Track hasNote={true} index={1} onClick={() => {}} track={makeTrack()} />
+      </Provider>
+    );
+
+    const icon = screen.getByRole("button").querySelector("[class*=notesIcon]");
+    expect(icon?.className).not.toContain("notesIconUnread");
+  });
+
   it("calls onNotesClick, not onClick, for a click on the notes icon", () => {
     const onClick = vi.fn();
     const onNotesClick = vi.fn();

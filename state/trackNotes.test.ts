@@ -10,11 +10,15 @@ import { playlistAtom, playlistsAtom } from "@/state/playlists";
 import {
   dismissTrackNoteConflictsAtom,
   editTrackNoteAtom,
+  hasUnsavedSeenMarks,
   hasUnsavedTrackNotes,
+  markSeenAtom,
   refreshTrackNotesAtom,
   saveTrackNotesAtom,
   trackNotesStateAtom,
   trackTextsAtom,
+  unreadChangesAtom,
+  unreadFieldsAtom,
 } from "@/state/trackNotes";
 import { currentUserAtom } from "@/state/users";
 import { Playlist, PlaylistData, PlaylistTrack, TrackNotes } from "@/utils/types";
@@ -283,6 +287,171 @@ describe("saveTrackNotesAtom", () => {
     expect(uploadFile).not.toHaveBeenCalled();
     expect(state(store).error).toBeInstanceOf(Error);
     expect(hasUnsavedTrackNotes(state(store))).toBe(true);
+  });
+});
+
+describe("read marks", () => {
+  // The user saw the intro's note before the band changed it
+  const OLD_MARK = { "id:intro:note": "2026-11-01T10:00:00.000Z" };
+
+  function makeReadStore(readBy: PlaylistData["readBy"] = { [ME]: OLD_MARK }) {
+    return makeStore(
+      makePlaylist({
+        readBy,
+        trackNotes: {
+          [intro.id]: {
+            ...INTRO_NOTES,
+            chords: entry("My chords", ME),
+            lyrics: entry("La", BAND, "2026-11-01T10:00:00.000Z"),
+          },
+        },
+      })
+    );
+  }
+
+  const unread = (store: Store) => store.get(unreadFieldsAtom(ID));
+
+  function see(store: Store, field: "note" | "lyrics" | "chords") {
+    store.set(markSeenAtom, { field, playlistId: ID, trackId: intro.id });
+  }
+
+  it("lists the texts someone else changed since the user saw them", () => {
+    const store = makeReadStore({
+      [ME]: { ...OLD_MARK, "id:intro:lyrics": "2026-11-01T10:00:00.000Z" },
+    });
+
+    // Their own chords and the lyrics they saw are not unread
+    expect(unread(store)).toEqual(new Map([[intro.id, ["note"]]]));
+  });
+
+  it("says who changed each unread text and when", () => {
+    const store = makeReadStore({ [ME]: {} });
+
+    expect(store.get(unreadChangesAtom(ID)).get(intro.id)).toEqual([
+      { field: "note", updatedAt: "2026-12-01T10:00:00.000Z", updatedBy: BAND },
+      { field: "lyrics", updatedAt: "2026-11-01T10:00:00.000Z", updatedBy: BAND },
+    ]);
+
+    see(store, "note");
+
+    expect(store.get(unreadChangesAtom(ID)).get(intro.id)).toEqual([
+      { field: "lyrics", updatedAt: "2026-11-01T10:00:00.000Z", updatedBy: BAND },
+    ]);
+  });
+
+  it("lists nothing for a user who has no record yet, or before the user is known", () => {
+    expect(unread(makeReadStore({})).size).toBe(0);
+
+    const store = makeReadStore();
+    store.set(currentUserAtom, null);
+    expect(unread(store).size).toBe(0);
+  });
+
+  it("counts a text as seen at once, and keeps the mark to save", () => {
+    const store = makeReadStore();
+
+    see(store, "note");
+
+    expect(unread(store).get(intro.id)).toEqual(["lyrics"]);
+    expect(state(store).seen).toEqual({ "id:intro:note": "2026-12-01T10:00:00.000Z" });
+    expect(hasUnsavedSeenMarks(state(store))).toBe(true);
+    expect(uploadFile).not.toHaveBeenCalled();
+  });
+
+  it("keeps no mark for a text that is not unread", () => {
+    const store = makeReadStore();
+
+    see(store, "chords");
+
+    expect(state(store).seen).toEqual({});
+  });
+
+  it("saves the marks without a spinner, and clears them", async () => {
+    const store = makeReadStore();
+    let finishUpload = () => {};
+    vi.mocked(uploadFile).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishUpload = () => resolve({ id: ID, path_lower: "/band/demos.mix", rev: "2" } as never);
+        })
+    );
+    see(store, "note");
+
+    const saving = store.set(saveTrackNotesAtom, ID);
+    await vi.waitFor(() => expect(uploadFile).toHaveBeenCalled());
+    expect(state(store).isSaving).toBe(false);
+    finishUpload();
+    await saving;
+
+    expect(uploadFile).toHaveBeenCalledTimes(1);
+    expect(savedData(store).readBy?.[ME]).toMatchObject({
+      "id:intro:note": "2026-12-01T10:00:00.000Z",
+    });
+    expect(state(store).seen).toEqual({});
+    expect(unread(store).get(intro.id)).toEqual(["lyrics"]);
+  });
+
+  it("saves the marks with the edits in one upload", async () => {
+    const store = makeReadStore();
+    see(store, "note");
+    edit(store, "Louder.", "lyrics");
+
+    await store.set(saveTrackNotesAtom, ID);
+
+    expect(uploadFile).toHaveBeenCalledTimes(1);
+    expect(savedData(store).readBy?.[ME]?.["id:intro:note"]).toBe("2026-12-01T10:00:00.000Z");
+    expect(savedData(store).trackNotes?.[intro.id]?.lyrics?.text).toBe("Louder.");
+  });
+
+  it("keeps the marks and shows no error when a save of only marks fails", async () => {
+    const store = makeReadStore();
+    vi.mocked(uploadFile).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    see(store, "note");
+
+    await store.set(saveTrackNotesAtom, ID);
+
+    expect(state(store)).toMatchObject({ error: null, isSaving: false });
+    expect(hasUnsavedSeenMarks(state(store))).toBe(true);
+  });
+
+  it("drops a mark for a text that changed again before the save", async () => {
+    const store = makeReadStore();
+    see(store, "note");
+    // A newer note arrives with a sync
+    store.set(playlistsAtom, [
+      makePlaylist({
+        readBy: { [ME]: OLD_MARK },
+        trackNotes: { [intro.id]: { note: entry("Newer", BAND, "2026-12-05T10:00:00.000Z") } },
+      }),
+    ]);
+
+    expect(unread(store).get(intro.id)).toEqual(["note"]);
+
+    await store.set(saveTrackNotesAtom, ID);
+
+    expect(uploadFile).not.toHaveBeenCalled();
+    expect(unread(store).get(intro.id)).toEqual(["note"]);
+  });
+
+  it("records every text as seen on the user's first refresh", async () => {
+    const store = makeStore();
+    vi.mocked(downloadPlaylist).mockResolvedValue(makePlaylist());
+
+    await store.set(refreshTrackNotesAtom, ID);
+
+    expect(uploadFile).toHaveBeenCalledTimes(1);
+    expect(savedData(store).readBy).toEqual({
+      [ME]: { "id:intro:note": "2026-12-01T10:00:00.000Z" },
+    });
+  });
+
+  it("saves nothing on a refresh when the user has a record", async () => {
+    const store = makeStore();
+    vi.mocked(downloadPlaylist).mockResolvedValue(makePlaylist({ readBy: { [ME]: {} } }));
+
+    await store.set(refreshTrackNotesAtom, ID);
+
+    expect(uploadFile).not.toHaveBeenCalled();
   });
 });
 

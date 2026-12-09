@@ -9,17 +9,21 @@ import { ReplaceTrack } from "@/components/ReplaceTrack/ReplaceTrack";
 import { Track } from "@/components/Track/Track";
 import { useAudio } from "@/hooks/useAudio";
 import { useDeletePlaylist } from "@/hooks/useDeletePlaylist";
+import { logError } from "@/hooks/useErrorTracking";
 import { useFolderSync } from "@/hooks/useFolderSync";
 import { notesSettingsAtom } from "@/state/notes";
-import { trackTextsAtom } from "@/state/trackNotes";
 import { playlistAtom } from "@/state/playlists";
+import { trackTextsAtom, unreadChangesAtom } from "@/state/trackNotes";
+import { getUnknownUsersAtom, usersAtom } from "@/state/users";
 import { HOME } from "@/utils/constants";
 import { getPathWithoutFileName } from "@/utils/file";
+import { describeNoteChanges } from "@/utils/noteChanges";
 import { Playlist } from "@/utils/types";
 import { editPlaylistUrl } from "@/utils/url";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import styles from "./playlistDetails.module.css";
 
 // Loaded only on this page, because the editor in it is large
@@ -45,6 +49,18 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
     useAtom(notesSettingsAtom);
   // The notes panel loads the notes, even while it is closed
   const trackTexts = useAtomValue(trackTextsAtom(id));
+  const unreadChanges = useAtomValue(unreadChangesAtom(id));
+  const users = useAtomValue(usersAtom);
+  const fetchUsers = useSetAtom(getUnknownUsersAtom);
+  // The people who changed unread texts, for their names
+  const authorIds = [...new Set([...unreadChanges.values()].flat().map((c) => c.updatedBy))]
+    .sort()
+    .join("\n");
+
+  useEffect(() => {
+    if (!authorIds) return;
+    fetchUsers(authorIds.split("\n")).catch((error: unknown) => logError(error as Error));
+  }, [authorIds, fetchUsers]);
   const { push } = useRouter();
 
   if (!playlist) return null;
@@ -130,6 +146,10 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
                 hasChords={!!trackTexts.get(track.id)?.chords}
                 hasLyrics={!!trackTexts.get(track.id)?.lyrics}
                 hasNote={!!trackTexts.get(track.id)?.note}
+                unreadChanges={describeNoteChanges(
+                  unreadChanges.get(track.id) ?? [],
+                  (accountId) => users?.[accountId]?.name.display_name
+                )}
                 index={index + 1}
                 onClick={handleTrackClick}
                 onNotesClick={handleNotesClick}

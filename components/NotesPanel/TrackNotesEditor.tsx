@@ -1,9 +1,17 @@
 import { NoteEditor, NoteEditorMode } from "@/components/NoteEditor/NoteEditor";
 import { SegmentedControl } from "@/components/SegmentedControl/SegmentedControl";
+import { UnreadDot } from "@/components/UnreadDot/UnreadDot";
 import { useAudio } from "@/hooks/useAudio";
+import { usePageVisible } from "@/hooks/usePageVisible";
 import { playingPlaylistIdAtom } from "@/state/audio";
 import { notesSettingsAtom } from "@/state/notes";
-import { editTrackNoteAtom, saveTrackNotesAtom, trackTextsAtom } from "@/state/trackNotes";
+import {
+  editTrackNoteAtom,
+  markSeenAtom,
+  saveTrackNotesAtom,
+  trackTextsAtom,
+  unreadFieldsAtom,
+} from "@/state/trackNotes";
 import { removeExtension } from "@/utils/file";
 import { NotesTrackMode } from "@/utils/types";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -17,6 +25,21 @@ const TRACK_MODES: { label: string; value: NotesTrackMode }[] = [
   { label: "Lyrics", value: "lyrics" },
   { label: "Chords", value: "chords" },
 ];
+
+// Marks each mode with changes the user has not seen
+function getModeOptions(unread: NotesTrackMode[] = []) {
+  return TRACK_MODES.map(({ label, value }) => ({
+    label: unread.includes(value) ? (
+      <>
+        {label}
+        <UnreadDot />
+      </>
+    ) : (
+      label
+    ),
+    value,
+  }));
+}
 
 // The editor's name before the track name, and its placeholder
 const MODE_TEXT: Record<NotesTrackMode, { label: string; placeholder: string }> = {
@@ -32,7 +55,9 @@ type TrackNotesEditorProps = {
 /**
  * The playing track's note, lyrics, or chords, with the Notes / Lyrics /
  * Chords control, for the side panel and the full-screen player. Chords are
- * plain text in a monospace font, whatever `mode` is. Saves when the editor loses
+ * plain text in a monospace font, whatever `mode` is. A dot marks a text
+ * with changes the user has not seen, and the shown text counts as seen
+ * while the page is on screen. Saves when the editor loses
  * focus, and when the playing track changes. Shows nothing while nothing
  * plays.
  */
@@ -43,7 +68,19 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
   const [{ trackMode }, setSettings] = useAtom(notesSettingsAtom);
   const editTrackNote = useSetAtom(editTrackNoteAtom);
   const save = useSetAtom(saveTrackNotesAtom);
+  const markSeen = useSetAtom(markSeenAtom);
+  const unread = useAtomValue(unreadFieldsAtom(playingPlaylistId));
+  const isPageVisible = usePageVisible();
   const trackId = track?.id;
+  const unreadFields = trackId ? unread.get(trackId) : undefined;
+  const isShownUnread = !!unreadFields?.includes(trackMode);
+
+  // A text counts as seen once it shows. A change that arrives while it
+  // shows counts as seen too.
+  useEffect(() => {
+    if (!playingPlaylistId || !trackId || !isPageVisible || !isShownUnread) return;
+    markSeen({ field: trackMode, playlistId: playingPlaylistId, trackId });
+  }, [isPageVisible, isShownUnread, markSeen, playingPlaylistId, trackId, trackMode]);
 
   // Saves when the editor closes: when the next track starts while the user
   // types, or when they switch between Notes and Lyrics. A closing editor
@@ -64,7 +101,7 @@ export function TrackNotesEditor({ mode }: TrackNotesEditorProps) {
         <SegmentedControl
           ariaLabel="Show for the playing track"
           onChange={(value) => setSettings({ trackMode: value })}
-          options={TRACK_MODES}
+          options={getModeOptions(unreadFields)}
           value={trackMode}
         />
         <SavingSpinner playlistId={playingPlaylistId} />

@@ -40,6 +40,10 @@ type TrackProps = {
   hasChords?: boolean;
   hasLyrics?: boolean;
   hasNote?: boolean;
+  // Lines that say who changed which texts since the user saw them, such as
+  // "Notes updated by Sam Lee on Dec 9". The notes icon gets the accent
+  // color, and its hover text shows them.
+  unreadChanges?: string[];
   index: number;
   onClick: (id: string) => void;
   // Called instead of onClick for a click on the notes icon
@@ -59,6 +63,7 @@ export function Track({
   onNotesClick,
   showErrorTooltip = true,
   track,
+  unreadChanges = [],
 }: TrackProps) {
   const user = useAtomValue(userByIdAtom(getModifiedBy(track)));
   const playingTrackId = useAtomValue(playingTrackIdAtom);
@@ -74,6 +79,7 @@ export function Track({
   const hasErrorTooltip = !!error && showErrorTooltip;
   const notesTooltipId = useId();
   const notesKind = getNotesKind(hasNote, hasLyrics, hasChords);
+  const hasUnread = unreadChanges.length > 0;
 
   return (
     <button
@@ -112,7 +118,7 @@ export function Track({
           <span className={styles.trackName}>{removeExtension(track.name)}</span>
           {notesKind && (
             <span
-              className={styles.notesIcon}
+              className={styleArray([styles.notesIcon, hasUnread && styles.notesIconUnread])}
               onClick={
                 onNotesClick &&
                 ((event) => {
@@ -123,10 +129,20 @@ export function Track({
               }
             >
               <NotesIcon size={16} />
-              <span className={styles.visuallyHidden}>, has {notesKind}</span>
+              <span className={styles.visuallyHidden}>
+                {hasUnread ? `, ${unreadChanges.join("; ")}` : `, has ${notesKind}`}
+              </span>
               {/* Shown on hover. Screen readers get the text above. */}
               <span aria-hidden="true">
-                <Tooltip id={notesTooltipId}>Track has {notesKind}</Tooltip>
+                <Tooltip id={notesTooltipId}>
+                  {hasUnread
+                    ? unreadChanges.map((line) => (
+                        <span className={styles.tooltipLine} key={line}>
+                          {line}
+                        </span>
+                      ))
+                    : `Track has ${notesKind}`}
+                </Tooltip>
               </span>
             </span>
           )}

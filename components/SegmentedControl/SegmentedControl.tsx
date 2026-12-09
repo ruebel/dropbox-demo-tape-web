@@ -1,7 +1,8 @@
+import { ReactNode } from "react";
 import styles from "./segmentedControl.module.css";
 
 type SegmentedControlOption<T extends string> = {
-  label: string;
+  label: ReactNode;
   value: T;
 };
 

@@ -111,6 +111,28 @@ describe("PlayerNotes", () => {
     expect(store.get(notesSettingsAtom).trackMode).toBe("lyrics");
   });
 
+  it("puts a dot on a button whose text has changes the user has not seen", () => {
+    const store = createStore();
+    store.set(playlistsAtom, [
+      { ...DEMOS, data: { ...DEMOS.data, readBy: { "dbid:me": {} } } } as Playlist,
+    ]);
+    store.set(currentUserAtom, { account_id: "dbid:me" } as users.FullAccount);
+    store.set(playingPlaylistIdAtom, DEMOS.meta.id);
+    store.set(playingTrackIdAtom, intro.id);
+    renderNotes(store);
+
+    expect(screen.getByRole("button", { name: "Notes, unread" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Lyrics, unread" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Chords" })).toBeTruthy();
+
+    // Opening the note counts it as seen
+    fireEvent.click(screen.getByRole("button", { name: "Notes, unread" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close notes" }));
+
+    expect(screen.getByRole("button", { name: "Notes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Lyrics, unread" })).toBeTruthy();
+  });
+
   it("opens the chords on a full screen", () => {
     const store = makeStore();
     renderNotes(store);
@@ -183,7 +205,11 @@ describe("PlayerNotes", () => {
 
     await waitFor(() => expect(editorText("Note for Intro")).toBe("Needs more drums."));
     expect(downloadPlaylist).toHaveBeenCalledWith(expect.anything(), DEMOS.meta.id);
-    expect(store.get(playlistAtom(DEMOS.meta.id))?.meta.rev).toBe("3");
+    // The first visit records every entry as seen, so nothing shows as new
+    expect(store.get(playlistAtom(DEMOS.meta.id))?.data.readBy?.["dbid:me"]).toEqual({
+      "id:intro:lyrics": "2026-12-01T10:00:00.000Z",
+      "id:intro:note": "2026-12-01T10:00:00.000Z",
+    });
   });
 
   it("shows nothing while nothing plays", () => {
