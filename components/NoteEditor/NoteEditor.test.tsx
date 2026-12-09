@@ -350,20 +350,6 @@ describe("NoteEditor", () => {
     expect(getView(container).state.doc.toString()).toBe("- [ ] Fix the click");
   });
 
-  it("labels a track comment for a track not in the playlist", () => {
-    const { container } = render(
-      <NoteEditor
-        ariaLabel="Notes file"
-        tracks={[{ id: "id:other", name: "Other.mp3" }]}
-        value={"## Old Take\n<!-- track: id:gone -->\nKept"}
-      />
-    );
-
-    expect(container.querySelector(".cm-lp-trackLabel")?.textContent).toBe(
-      "Not in this playlist"
-    );
-  });
-
   describe("timestamps", () => {
     function clickTimestamp(container: HTMLElement, text: string) {
       const timestamp = [...container.querySelectorAll(".cm-lp-time")].find(
@@ -386,24 +372,8 @@ describe("NoteEditor", () => {
 
       clickTimestamp(container, "1:20");
 
-      expect(onTimestampClick).toHaveBeenCalledWith(80_000, null);
+      expect(onTimestampClick).toHaveBeenCalledWith(80_000);
       expect(getView(container).hasFocus).toBe(false);
-    });
-
-    it("reports the track whose section has the timestamp", () => {
-      const onTimestampClick = vi.fn();
-      const { container } = render(
-        <NoteEditor
-          ariaLabel="Notes file"
-          onTimestampClick={onTimestampClick}
-          tracks={[{ id: "id:intro", name: "Intro.mp3" }]}
-          value={"## Intro\n<!-- track: id:intro -->\nThe click at 0:04"}
-        />
-      );
-
-      clickTimestamp(container, "0:04");
-
-      expect(onTimestampClick).toHaveBeenCalledWith(4_000, "id:intro");
     });
 
     it("calls the latest onTimestampClick after a rerender", () => {
@@ -417,7 +387,7 @@ describe("NoteEditor", () => {
       clickTimestamp(container, "1:20");
 
       expect(first).not.toHaveBeenCalled();
-      expect(second).toHaveBeenCalledWith(80_000, null);
+      expect(second).toHaveBeenCalledWith(80_000);
     });
 
     it("leaves timestamps as text without onTimestampClick or in source mode", () => {
@@ -474,7 +444,7 @@ describe("NoteEditor", () => {
         timestamp.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
       });
 
-      expect(onTimestampClick).toHaveBeenCalledWith(80_000, null);
+      expect(onTimestampClick).toHaveBeenCalledWith(80_000);
     });
 
     it("wraps lines again when it changes to preview", () => {

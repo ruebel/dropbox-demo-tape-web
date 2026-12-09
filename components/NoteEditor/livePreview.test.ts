@@ -8,10 +8,8 @@ import {
   CheckboxWidget,
   currentAccountFacet,
   MentionWidget,
-  NOT_IN_PLAYLIST,
   TimestampOptions,
   timestampsFacet,
-  trackIdsFacet,
 } from "@/components/NoteEditor/livePreview";
 import { markdownLanguage } from "@/components/NoteEditor/markdown";
 
@@ -19,7 +17,6 @@ type Options = {
   // Line numbers with the cursor
   active?: number[];
   timestamps?: TimestampOptions;
-  trackIds?: string[];
 };
 
 /**
@@ -31,15 +28,11 @@ type Options = {
  */
 function describeDecorations(
   text: string,
-  { active = [], timestamps, trackIds }: Options = {}
+  { active = [], timestamps }: Options = {}
 ) {
   const state = EditorState.create({
     doc: text,
-    extensions: [
-      markdownLanguage,
-      trackIdsFacet.of(trackIds ? new Set(trackIds) : null),
-      timestampsFacet.of(timestamps ?? null),
-    ],
+    extensions: [markdownLanguage, timestampsFacet.of(timestamps ?? null)],
   });
   ensureSyntaxTree(state, state.doc.length, 5000);
 
@@ -57,8 +50,7 @@ function describeDecorations(
     } else if (from === to) {
       result.push(`line ${state.doc.lineAt(from).number} ${spec.class}`);
     } else if (spec.class === "cm-lp-time") {
-      const { "data-ms": ms, "data-track-id": trackId } = spec.attributes;
-      result.push(`time ${slice} ${ms}${trackId ? ` ${trackId}` : ""}`);
+      result.push(`time ${slice} ${spec.attributes["data-ms"]}`);
     } else if (spec.class) {
       result.push(`mark ${spec.class}: ${slice}`);
     } else {
@@ -162,46 +154,14 @@ describe("buildPreviewDecorations", () => {
     );
   });
 
-  describe("track comments", () => {
-    const text = "## Intro\n<!-- track: id:intro -->\nA note";
-
-    it("hides a track comment and collapses its line", () => {
-      expect(describeDecorations(text)).toEqual([
-        "line 1 cm-lp-h2",
-        "hide ## ",
-        "line 2 cm-lp-collapsed",
-        "hide <!-- track: id:intro -->",
-      ]);
-    });
-
-    it("hides the comment of a track in the playlist", () => {
-      expect(describeDecorations(text, { trackIds: ["id:intro"] })).toContain(
-        "hide <!-- track: id:intro -->"
-      );
-    });
-
-    it("labels the comment of a track not in the playlist", () => {
-      expect(describeDecorations(text, { trackIds: ["id:other"] })).toContain(
-        "widget LabelWidget <!-- track: id:intro -->"
-      );
-      expect(NOT_IN_PLAYLIST).toBe("Not in this playlist");
-    });
-
-    it("shows a track comment on a line with the cursor", () => {
-      expect(describeDecorations(text, { active: [2] })).not.toContain(
-        "hide <!-- track: id:intro -->"
-      );
-    });
-
-    it("leaves other comments as they are", () => {
-      expect(describeDecorations("<!-- a comment -->")).toEqual([]);
-    });
+  it("leaves comments as they are", () => {
+    expect(describeDecorations("<!-- track: id:intro -->\n<!-- a comment -->")).toEqual([]);
   });
 
   describe("timestamps", () => {
-    const anyTrack: TimestampOptions = { onClick: () => {}, tracks: null };
+    const clickable: TimestampOptions = { onClick: () => {} };
     const times = (text: string, options: Options = {}) =>
-      describeDecorations(text, { timestamps: anyTrack, ...options }).filter((d) =>
+      describeDecorations(text, { timestamps: clickable, ...options }).filter((d) =>
         d.startsWith("time ")
       );
 
@@ -233,31 +193,6 @@ describe("buildPreviewDecorations", () => {
       expect(times(text)).toEqual(["time 3:40 220000"]);
     });
 
-    describe("with tracks", () => {
-      const text = [
-        "# Demos",
-        "Before any track at 0:10",
-        "## Intro",
-        "<!-- track: id:intro -->",
-        "The click at 0:04",
-        "## Old Take",
-        "<!-- track: id:gone -->",
-        "Gone at 0:20",
-        "## Bridge",
-        "Matched by name at 1:30",
-      ].join("\n");
-      const tracks = [
-        { id: "id:intro", name: "Intro.mp3" },
-        { id: "id:bridge", name: "Bridge.mp3" },
-      ];
-
-      it("marks only timestamps in the tracks' sections, with their track", () => {
-        expect(times(text, { timestamps: { onClick: () => {}, tracks } })).toEqual([
-          "time 0:04 4000 id:intro",
-          "time 1:30 90000 id:bridge",
-        ]);
-      });
-    });
   });
 });
 
@@ -321,7 +256,7 @@ describe("tags in buildPreviewDecorations", () => {
   });
 
   it("does not mark a time in a tag's name as a timestamp", () => {
-    const timestamps = { onClick: () => {}, tracks: null };
+    const timestamps = { onClick: () => {} };
 
     expect(describeDecorations(`@[Sam 1:20](${SAM}) at 0:30`, { timestamps })).toEqual([
       "time 0:30 30000",

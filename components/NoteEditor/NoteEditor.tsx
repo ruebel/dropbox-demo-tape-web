@@ -3,10 +3,9 @@
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { Annotation, Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderText } from "@codemirror/view";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { getLineChanges, mergeLines } from "@/utils/lineMerge";
-import { TrackRef } from "@/utils/trackNotes";
 import { Person } from "@/utils/types";
 import {
   currentAccountFacet,
@@ -14,7 +13,6 @@ import {
   TimestampOptions,
   timestampsFacet,
   timestampsOnly,
-  trackIdsFacet,
 } from "./livePreview";
 import { markdownLanguage } from "./markdown";
 import { mentionMenu, peopleFacet } from "./mentionMenu";
@@ -39,38 +37,25 @@ type NoteEditorProps = {
   onBlur?: (text: string) => void;
   onChange?: (text: string) => void;
   onFocus?: () => void;
-  // Makes timestamps such as "1:20" clickable in preview. Gets the time and,
-  // with `tracks`, the track whose section the timestamp is in.
-  onTimestampClick?: (ms: number, trackId: string | null) => void;
+  // Makes timestamps such as "1:20" clickable in preview and plain mode.
+  // Gets the time.
+  onTimestampClick?: (ms: number) => void;
   // The people that typing "@" lists, in preview and source mode
   people?: readonly Person[];
   placeholder?: string;
   readOnly?: boolean;
-  // The playlist's tracks, for a text with a section per track. In preview,
-  // a track comment for any other track gets a "Not in this playlist" label,
-  // and only timestamps in these tracks' sections can be clicked. Without
-  // it, every track comment is hidden, and every timestamp can be clicked.
-  tracks?: TrackRef[];
   value: string;
 };
-
-function getTrackIds(tracks: TrackRef[] | undefined) {
-  return tracks ? new Set(tracks.map((track) => track.id)) : null;
-}
 
 /**
  * The timestamp settings for the editor. The click goes to the latest
  * onTimestampClick, so a new callback does not change the settings.
  */
-function getTimestampOptions(
-  propsRef: { current: Pick<NoteEditorProps, "onTimestampClick"> },
-  tracks: TrackRef[] | undefined
-): TimestampOptions | null {
+function getTimestampOptions(propsRef: {
+  current: Pick<NoteEditorProps, "onTimestampClick">;
+}): TimestampOptions | null {
   if (!propsRef.current.onTimestampClick) return null;
-  return {
-    onClick: (ms, trackId) => propsRef.current.onTimestampClick?.(ms, trackId),
-    tracks: tracks ?? null,
-  };
+  return { onClick: (ms) => propsRef.current.onTimestampClick?.(ms) };
 }
 
 // Marks a change that came from the `value` prop, so it is not reported back
@@ -146,7 +131,6 @@ export function NoteEditor({
   people = NO_PEOPLE,
   placeholder = "",
   readOnly = false,
-  tracks,
   value,
 }: NoteEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -161,9 +145,7 @@ export function NoteEditor({
     placeholder: new Compartment(),
     readOnly: new Compartment(),
     timestamps: new Compartment(),
-    trackIds: new Compartment(),
   }));
-  const trackIds = useMemo(() => getTrackIds(tracks), [tracks]);
   const hasTimestamps = !!onTimestampClick;
   // The latest props, for the editor's listeners and its first state
   const propsRef = useRef({
@@ -177,7 +159,6 @@ export function NoteEditor({
     people,
     placeholder,
     readOnly,
-    tracks,
     value,
   });
 
@@ -193,7 +174,6 @@ export function NoteEditor({
       people,
       placeholder,
       readOnly,
-      tracks,
       value,
     };
   });
@@ -218,9 +198,8 @@ export function NoteEditor({
             currentAccountFacet.of(props.currentAccountId ?? null)
           ),
           compartments.people.of(peopleFacet.of(props.people)),
-          compartments.trackIds.of(trackIdsFacet.of(getTrackIds(props.tracks))),
           compartments.timestamps.of(
-            timestampsFacet.of(getTimestampOptions(propsRef, props.tracks))
+            timestampsFacet.of(getTimestampOptions(propsRef))
           ),
           EditorView.updateListener.of((update) => {
             const { onBlur, onChange, onFocus } = propsRef.current;
@@ -306,19 +285,13 @@ export function NoteEditor({
   }, [compartments, people]);
 
   useEffect(() => {
-    viewRef.current?.dispatch({
-      effects: compartments.trackIds.reconfigure(trackIdsFacet.of(trackIds)),
-    });
-  }, [compartments, trackIds]);
-
-  useEffect(() => {
     // Runs after the first effect, so propsRef has the latest onTimestampClick
     viewRef.current?.dispatch({
       effects: compartments.timestamps.reconfigure(
-        timestampsFacet.of(getTimestampOptions(propsRef, tracks))
+        timestampsFacet.of(getTimestampOptions(propsRef))
       ),
     });
-  }, [compartments, hasTimestamps, tracks]);
+  }, [compartments, hasTimestamps]);
 
   return <div className={className} ref={containerRef} />;
 }

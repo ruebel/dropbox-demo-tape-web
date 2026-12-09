@@ -112,15 +112,6 @@ const editorTheme = EditorView.theme(
       color: "var(--primary)",
     },
     ".cm-completionMatchedText": { color: "var(--highlight)", textDecoration: "none" },
-    // The line of a hidden track comment takes no space
-    ".cm-lp-collapsed": { fontSize: "0", lineHeight: "0" },
-    ".cm-lp-trackLabel": {
-      background: "var(--bg-highlight)",
-      borderRadius: "6px",
-      color: "var(--error)",
-      fontSize: "11px",
-      padding: "1px 6px",
-    },
 
     // Source and plain modes: the text as it is, in a monospace font
     "&.cm-source .cm-content, &.cm-plain .cm-content": {

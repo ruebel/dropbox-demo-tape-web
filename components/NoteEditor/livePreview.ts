@@ -11,7 +11,6 @@ import {
 
 import { readMentionAt } from "@/utils/mentions";
 import { findTimestamps } from "@/utils/timestamps";
-import { getTrackIdFromLine, getTrackSections, TrackRef } from "@/utils/trackNotes";
 
 /*
  * Live preview, like Obsidian's: markdown marks ("**", "## ", "[](url)") are
@@ -20,25 +19,9 @@ import { getTrackIdFromLine, getTrackSections, TrackRef } from "@/utils/trackNot
  * cursor, so the whole text shows formatted.
  */
 
-/**
- * The ids of the playlist's tracks. In preview, a track comment whose id is
- * not here gets a "Not in this playlist" label. Null hides every track
- * comment.
- */
-export const trackIdsFacet = Facet.define<
-  ReadonlySet<string> | null,
-  ReadonlySet<string> | null
->({
-  combine: (values) => (values.length ? values[values.length - 1] : null),
-});
-
 export type TimestampOptions = {
-  // Called for a click on a timestamp, with its time, and with `tracks`, the
-  // track whose section it is in
-  onClick: (ms: number, trackId: string | null) => void;
-  // Only timestamps in these tracks' sections can be clicked. Null makes
-  // every timestamp clickable.
-  tracks: TrackRef[] | null;
+  // Called for a click on a timestamp, with its time
+  onClick: (ms: number) => void;
 };
 
 /**
@@ -93,7 +76,6 @@ function addTimestamps(
   if (!options) return;
 
   const { doc } = state;
-  const sections = options.tracks && getTrackSections(doc.toString(), options.tracks);
 
   for (let pos = from; pos <= to; ) {
     const line = doc.lineAt(pos);
@@ -104,15 +86,9 @@ function addTimestamps(
       const start = line.from + timestamp.from;
       if (!isInProse(state, start)) continue;
 
-      const section = sections?.find((s) => s.from <= start && start < s.to);
-      if (sections && !section) continue;
-
       decorations.push(
         Decoration.mark({
-          attributes: {
-            "data-ms": String(timestamp.ms),
-            ...(section && { "data-track-id": section.trackId }),
-          },
+          attributes: { "data-ms": String(timestamp.ms) },
           class: "cm-lp-time",
         }).range(start, line.from + timestamp.to)
       );
@@ -156,25 +132,6 @@ export class CheckboxWidget extends WidgetType {
     return false;
   }
 }
-
-class LabelWidget extends WidgetType {
-  constructor(readonly label: string) {
-    super();
-  }
-
-  eq(other: LabelWidget) {
-    return other.label === this.label;
-  }
-
-  toDOM() {
-    const label = document.createElement("span");
-    label.className = "cm-lp-trackLabel";
-    label.textContent = this.label;
-    return label;
-  }
-}
-
-export const NOT_IN_PLAYLIST = "Not in this playlist";
 
 export class MentionWidget extends WidgetType {
   constructor(
@@ -256,7 +213,6 @@ export function buildPreviewDecorations(
   { activeLines, ranges }: PreviewOptions
 ): DecorationSet {
   const { doc } = state;
-  const trackIds = state.facet(trackIdsFacet);
   const decorations: Range<Decoration>[] = [];
 
   const hide = (from: number, to: number) => {
@@ -362,25 +318,6 @@ export function buildPreviewDecorations(
             }
             break;
           }
-          case "CommentBlock": {
-            // A track comment takes no space, like in Obsidian, unless its
-            // track is not in the playlist
-            if (isActive || doc.lineAt(node.to).number !== line.number) break;
-            const id = getTrackIdFromLine(line.text);
-            if (!id) break;
-
-            if (!trackIds || trackIds.has(id)) {
-              hide(line.from, line.to);
-              addLineClass(line.from, "cm-lp-collapsed");
-            } else {
-              decorations.push(
-                Decoration.replace({
-                  widget: new LabelWidget(NOT_IN_PLAYLIST),
-                }).range(line.from, line.to)
-              );
-            }
-            break;
-          }
         }
       },
     });
@@ -420,7 +357,6 @@ const livePreviewPlugin = ViewPlugin.fromClass(
         update.viewportChanged ||
         update.focusChanged ||
         syntaxTree(update.startState) !== syntaxTree(update.state) ||
-        update.startState.facet(trackIdsFacet) !== update.state.facet(trackIdsFacet) ||
         update.startState.facet(timestampsFacet) !== update.state.facet(timestampsFacet)
       ) {
         this.decorations = this.build(update.view);
@@ -501,10 +437,7 @@ const timestampClicks = EditorView.domEventHandlers({
     if (!options || !target || event.button !== 0) return false;
 
     event.preventDefault();
-    options.onClick(
-      Number(target.getAttribute("data-ms")),
-      target.getAttribute("data-track-id")
-    );
+    options.onClick(Number(target.getAttribute("data-ms")));
     return true;
   },
 });
