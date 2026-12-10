@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applyTrackMetas,
   getExtension,
   getImageMimeType,
   isAudioFile,
@@ -107,5 +108,39 @@ describe("file types", () => {
     expect(isAudioFile("mp3")).toBe(false);
     expect(isImage("png")).toBe(false);
     expect(isPlaylist("mix")).toBe(false);
+  });
+});
+
+describe("applyTrackMetas", () => {
+  const other: PlaylistTrack = { ...track, id: "id:other" };
+
+  it("returns undefined when no file changed", () => {
+    expect(applyTrackMetas([track, other], new Map([[track.id, meta]]))).toBeUndefined();
+  });
+
+  it("applies a new version and keeps the other tracks as they are", () => {
+    const failed = { ...track, error: "Couldn't play", errorCode: undefined };
+    const metas = new Map([[track.id, { ...meta, rev: "2" }]]);
+
+    const updated = applyTrackMetas([failed, other], metas);
+
+    expect(updated?.[0].rev).toBe("2");
+    expect(updated?.[0].duration).toBe(192);
+    expect(updated?.[0].error).toBeUndefined();
+    expect(updated?.[1]).toBe(other);
+  });
+
+  it("applies a new path", () => {
+    const moved = { ...meta, path_display: "/Archive/Song.mp3", path_lower: "/archive/song.mp3" };
+
+    const updated = applyTrackMetas([track], new Map([[track.id, moved]]));
+
+    expect(updated?.[0].path).toBe("/Archive/Song.mp3");
+  });
+
+  it("keeps the error of a track whose file did not change", () => {
+    const failed = { ...track, error: "Couldn't play" };
+
+    expect(applyTrackMetas([failed], new Map([[track.id, meta]]))).toBeUndefined();
   });
 });

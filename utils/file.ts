@@ -123,6 +123,40 @@ export function updateTrackMeta(
   };
 }
 
+/**
+ * Applies fresh Dropbox metadata, by track id, to the tracks whose file
+ * changed: a new version, or a new path. Like a folder sync, a changed track
+ * keeps its duration and loses its error, because an error about the old
+ * file no longer applies. Tracks without metadata stay as they are. Returns
+ * undefined when no track changed.
+ */
+export function applyTrackMetas(
+  tracks: PlaylistTrack[],
+  metas: Map<string, FileMeta>
+): PlaylistTrack[] | undefined {
+  let hasChanged = false;
+  const next = tracks.map((track) => {
+    const meta = metas.get(track.id);
+    if (!meta) return track;
+
+    const isChanged =
+      fileMetaHasBeenUpdated(meta, track) ||
+      // A moved or renamed file keeps its rev but has a new path
+      meta.path_lower !== track.path_lower;
+    if (!isChanged) return track;
+
+    hasChanged = true;
+    return {
+      ...track,
+      ...transformFile({ ...meta, ".tag": "file" }),
+      error: undefined,
+      errorCode: undefined,
+    };
+  });
+
+  return hasChanged ? next : undefined;
+}
+
 export function removeExtension(fileName = "") {
   return fileName.substring(0, fileName.lastIndexOf("."));
 }
