@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { users } from "dropbox";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +13,7 @@ import {
 import { notesSettingsAtom } from "@/state/notes";
 import { playlistsAtom } from "@/state/playlists";
 import { selectedTrackAtom } from "@/state/selection";
+import { currentUserAtom } from "@/state/users";
 import { AudioState, Playlist, PlaylistTrack } from "@/utils/types";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -173,5 +175,28 @@ describe("PlaylistDetails", () => {
       expect(store.get(playingTrackIdAtom)).toBe(bridge.id);
       expect(store.get(selectedTrackAtom)).toBeNull();
     });
+  });
+
+  it("marks the tracks someone else added or updated since the user played them", () => {
+    const band = { modifiedBy: "dbid:band", rev: "2" };
+    const store = makeStore();
+    store.set(playlistsAtom, [
+      {
+        ...DEMOS,
+        data: {
+          ...DEMOS.data,
+          heardBy: { "dbid:me": { [intro.id]: "2", [bridge.id]: "1" } },
+          tracks: [
+            { ...intro, ...band },
+            { ...bridge, ...band },
+          ],
+        },
+      },
+    ]);
+    store.set(currentUserAtom, { account_id: "dbid:me" } as users.FullAccount);
+    renderPage(store);
+
+    expect(row("Bridge").textContent).toContain("Bridge, new version");
+    expect(row("Intro").textContent).not.toContain("new");
   });
 });

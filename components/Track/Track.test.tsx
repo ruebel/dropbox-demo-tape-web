@@ -227,6 +227,30 @@ describe("Track", () => {
     );
   });
 
+  it.each([
+    { label: "New track", unheard: "new" as const },
+    { label: "New version", unheard: "updated" as const },
+  ])("shows a dot for a $unheard track, with $label", ({ label, unheard }) => {
+    render(
+      <Provider store={createStore()}>
+        <Track index={1} onClick={() => {}} track={makeTrack()} unheard={unheard} />
+      </Provider>
+    );
+
+    const dot = screen.getByRole("button").querySelector("[class*=unheardDot]");
+    // Shown on hover, and hidden from screen readers
+    expect(dot?.querySelector("[role=tooltip]")?.textContent).toBe(label);
+    expect(dot?.getAttribute("aria-hidden")).toBe("true");
+    // Read by screen readers after the track name
+    expect(screen.getByRole("button").textContent).toContain(`Song, ${label.toLowerCase()}`);
+  });
+
+  it("shows no dot for a track the user heard", () => {
+    renderTrack(makeTrack());
+
+    expect(document.querySelector("[class*=unheardDot]")).toBeNull();
+  });
+
   it("does not color the notes icon without unread changes", () => {
     render(
       <Provider store={createStore()}>

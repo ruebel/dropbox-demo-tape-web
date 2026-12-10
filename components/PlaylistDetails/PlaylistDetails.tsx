@@ -17,6 +17,7 @@ import { notesSettingsAtom } from "@/state/notes";
 import { playlistAtom } from "@/state/playlists";
 import { selectedTrackAtom } from "@/state/selection";
 import { trackTextsAtom, unreadChangesAtom } from "@/state/trackNotes";
+import { unheardTracksAtom } from "@/state/trackVersions";
 import { getUnknownUsersAtom, usersAtom } from "@/state/users";
 import { HOME } from "@/utils/constants";
 import { getPathWithoutFileName } from "@/utils/file";
@@ -63,6 +64,7 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
   // The notes panel loads the notes, even while it is closed
   const trackTexts = useAtomValue(trackTextsAtom(id));
   const unreadChanges = useAtomValue(unreadChangesAtom(id));
+  const unheardTracks = useAtomValue(unheardTracksAtom(id));
   const users = useAtomValue(usersAtom);
   const fetchUsers = useSetAtom(getUnknownUsersAtom);
   // The people who changed unread texts, for their names
@@ -206,6 +208,7 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
                 showErrorTooltip={!isMissing}
                 folder={getPathWithoutFileName(track.path)}
                 track={track}
+                unheard={unheardTracks.get(track.id)}
               />
             );
   
