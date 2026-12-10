@@ -11,6 +11,7 @@ import {
   transformFile,
 } from "@/utils/file";
 import { replaceItemAtIndex } from "@/utils/list";
+import { moveTrackNotes } from "@/utils/playlistNotes";
 import { styleArray } from "@/utils/style";
 import { markAddedTracksHeard } from "@/utils/trackVersions";
 import { FileMeta, Playlist, PlaylistTrack } from "@/utils/types";
@@ -68,7 +69,8 @@ export function ReplaceTrack({ playlist, track }: ReplaceTrackProps) {
     }
   }
 
-  // The new file counts as heard by the user who picked it
+  // The track's notes and everyone's read marks move to the new file's id,
+  // and the new file counts as heard by the user who picked it
   function handleReplace(file: FileMeta) {
     save(
       updatePlaylist({
@@ -80,8 +82,9 @@ export function ReplaceTrack({ playlist, track }: ReplaceTrackProps) {
           // A new entry, so the old duration and error do not carry over
           const replacement = transformFile({ ...file, ".tag": "file" });
           const tracks = replaceItemAtIndex(p.data.tracks, index, replacement);
-          const data = markAddedTracksHeard(p.data, { ...p.data, tracks }, accountId);
-          return { ...p, data };
+          const replaced = { ...p.data, tracks };
+          const moved = moveTrackNotes(replaced, track.id, replacement.id) ?? replaced;
+          return { ...p, data: markAddedTracksHeard(p.data, moved, accountId) };
         },
       })
     );

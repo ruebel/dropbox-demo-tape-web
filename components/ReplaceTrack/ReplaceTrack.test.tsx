@@ -46,9 +46,9 @@ const missing: PlaylistTrack = {
 };
 const other = makeTrack("/Band/Ideas.mp3");
 
-function renderReplaceTrack(accountId?: string) {
+function renderReplaceTrack(accountId?: string, data: Partial<PlaylistData> = {}) {
   const playlist = {
-    data: { artist: "Hunted Horse", title: "Stuck In Heaven", tracks: [other, missing] },
+    data: { artist: "Hunted Horse", title: "Stuck In Heaven", tracks: [other, missing], ...data },
     meta: transformFile(playlistFile),
   } as Playlist;
   const store = createStore();
@@ -144,6 +144,24 @@ describe("ReplaceTrack", () => {
     expect(saved.heardBy).toEqual({
       "dbid:me": { [other.id]: "1", [replacement.id]: "1" },
     });
+  });
+
+  it("moves the track's notes and read marks to the new file", async () => {
+    const replacement = file("/Band/new/Love So Big.mp3", SHARED_FOLDER);
+    vi.mocked(findFilesByName).mockResolvedValue([replacement]);
+    const note = { text: "Louder.", updatedAt: "t1", updatedBy: "dbid:band" };
+    renderReplaceTrack(undefined, {
+      readBy: { "dbid:me": { [`${missing.id}:note`]: "t1" } },
+      trackNotes: { [missing.id]: { note } },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Find file" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Use this file" }));
+
+    await vi.waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
+    const saved: PlaylistData = vi.mocked(uploadFile).mock.calls[0][1];
+    expect(saved.trackNotes).toEqual({ [replacement.id]: { note } });
+    expect(saved.readBy).toEqual({ "dbid:me": { [`${replacement.id}:note`]: "t1" } });
   });
 
   it("removes the track after a confirming second click", async () => {
