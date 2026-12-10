@@ -70,6 +70,9 @@ export type PlaylistData = {
   artist: string;
   // Set for a folder playlist, whose tracks come from this folder
   folder?: PlaylistFolder;
+  // Which version of each track each person heard: by account id, then by
+  // track id, the track's `rev` when they last played it
+  heardBy?: Record<string, Record<string, string>>;
   image?: EnhancedFileMeta | undefined;
   // The markdown notes file, set once the playlist has one. `trackNotes`
   // replaces it.
