@@ -3,13 +3,17 @@ import { ButtonLink } from "@/components/ButtonLink/ButtonLink";
 import { ConfirmationButton } from "@/components/ConfirmationButton/ConfirmationButton";
 import { logError } from "@/hooks/useErrorTracking";
 import { dbxAtom } from "@/state/dropbox";
-import { updatePlaylistAtom, updatePlaylistTrackAtom } from "@/state/playlists";
+import { updatePlaylistAtom } from "@/state/playlists";
+import { currentUserAtom } from "@/state/users";
 import {
   getPathWithoutFileName,
   removeExtension,
   transformFile,
 } from "@/utils/file";
+import { replaceItemAtIndex } from "@/utils/list";
+import { moveTrackNotes } from "@/utils/playlistNotes";
 import { styleArray } from "@/utils/style";
+import { markAddedTracksHeard } from "@/utils/trackVersions";
 import { FileMeta, Playlist, PlaylistTrack } from "@/utils/types";
 import { formatRelative } from "date-fns/formatRelative";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -36,7 +40,7 @@ type Status =
 export function ReplaceTrack({ playlist, track }: ReplaceTrackProps) {
   const dbx = useAtomValue(dbxAtom);
   const updatePlaylist = useSetAtom(updatePlaylistAtom);
-  const updatePlaylistTrack = useSetAtom(updatePlaylistTrackAtom);
+  const accountId = useAtomValue(currentUserAtom)?.account_id;
   const [status, setStatus] = useState<Status>("idle");
   const [matches, setMatches] = useState<FileMeta[]>([]);
 
@@ -65,13 +69,23 @@ export function ReplaceTrack({ playlist, track }: ReplaceTrackProps) {
     }
   }
 
+  // The track's notes and everyone's read marks move to the new file's id,
+  // and the new file counts as heard by the user who picked it
   function handleReplace(file: FileMeta) {
     save(
-      updatePlaylistTrack({
+      updatePlaylist({
         playlistId: playlist.meta.id,
-        trackId: track.id,
-        // A new entry, so the old duration and error do not carry over
-        update: () => transformFile({ ...file, ".tag": "file" }),
+        update: (p) => {
+          const index = p.data.tracks.findIndex((t) => t.id === track.id);
+          if (index === -1) return undefined;
+
+          // A new entry, so the old duration and error do not carry over
+          const replacement = transformFile({ ...file, ".tag": "file" });
+          const tracks = replaceItemAtIndex(p.data.tracks, index, replacement);
+          const replaced = { ...p.data, tracks };
+          const moved = moveTrackNotes(replaced, track.id, replacement.id) ?? replaced;
+          return { ...p, data: markAddedTracksHeard(p.data, moved, accountId) };
+        },
       })
     );
   }

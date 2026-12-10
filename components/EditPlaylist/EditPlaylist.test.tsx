@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { users } from "dropbox";
 import { createStore, Provider } from "jotai";
 import { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +14,7 @@ import {
   updatePlaylistAtom,
   updatePlaylistTrackAtom,
 } from "@/state/playlists";
+import { currentUserAtom } from "@/state/users";
 import { transformFile } from "@/utils/file";
 import { FileMeta, Playlist, PlaylistData } from "@/utils/types";
 
@@ -436,6 +438,24 @@ describe("EditPlaylist for a folder playlist", () => {
         "/Band/b.mp3",
       ]);
       expect(saved.tracks[1].duration).toBe(168);
+    });
+
+    it("marks the tracks the listing added as heard by the user", async () => {
+      vi.mocked(listFolderAudioFiles).mockResolvedValueOnce({
+        cursor: "c1",
+        files: [a, b, live],
+      });
+      const store = renderFolderPlaylist("name");
+      act(() =>
+        store.set(currentUserAtom, { account_id: "dbid:me" } as users.FullAccount)
+      );
+
+      await act(async () => fireEvent.click(checkbox()));
+      const saved = await save();
+
+      expect(saved.heardBy).toEqual({
+        "dbid:me": { [a.id]: "1", [b.id]: "1", [live.id]: "1" },
+      });
     });
   });
 });

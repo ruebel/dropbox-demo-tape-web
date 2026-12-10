@@ -8,12 +8,14 @@ import { PlayIcon } from "@/components/icons/PlayIcon";
 import { Tooltip } from "@/components/Tooltip/Tooltip";
 import {
   audioStateAtom,
+  playingPlaylistIdAtom,
   playingTrackIdAtom,
   sessionTrackErrorsAtom,
 } from "@/state/audio";
 import { userByIdAtom } from "@/state/users";
 import { getModifiedBy, removeExtension } from "@/utils/file";
 import { styleArray } from "@/utils/style";
+import { describeUnheard, UnheardKind } from "@/utils/trackVersions";
 import { getMMSSFromMs } from "@/utils/time";
 import { formatRelative } from "date-fns/formatRelative";
 import { useAtomValue } from "jotai";
@@ -58,9 +60,15 @@ type TrackProps = {
   // onDoubleClick, as on a desktop. Without it, a click plays or pauses, as
   // on a phone.
   onSelect?: (id: string) => void;
+  // The playlist the row is in. The row shows as playing only when this
+  // playlist is the one playing, because a file can be in more than one.
+  playlistId: string;
   // False when the error message is already shown next to the track
   showErrorTooltip?: boolean;
   track: PlaylistTrack;
+  // Shows a dot before the name when someone else added the track, or
+  // uploaded a new version, since the user last played it
+  unheard?: UnheardKind | null;
 };
 
 export function Track({
@@ -74,13 +82,16 @@ export function Track({
   onDoubleClick,
   onNotesClick,
   onSelect,
+  playlistId,
   showErrorTooltip = true,
   track,
+  unheard = null,
   unreadChanges = [],
 }: TrackProps) {
   const user = useAtomValue(userByIdAtom(getModifiedBy(track)));
+  const playingPlaylistId = useAtomValue(playingPlaylistIdAtom);
   const playingTrackId = useAtomValue(playingTrackIdAtom);
-  const isPlaying = playingTrackId === track.id;
+  const isPlaying = playingPlaylistId === playlistId && playingTrackId === track.id;
   const audioState = useAtomValue(audioStateAtom);
   // The current track is playing or about to
   const isSounding =
@@ -91,6 +102,10 @@ export function Track({
   const error = track.error || sessionError;
   const hasErrorTooltip = !!error && showErrorTooltip;
   const notesTooltipId = useId();
+  const unheardTooltipId = useId();
+  // Who uploaded the file and when, for the hover text of the dot
+  const unheardLabel =
+    unheard && describeUnheard(unheard, user?.name.display_name, track.server_modified);
   const notesKind = getNotesKind(hasNote, hasLyrics, hasChords);
   const hasUnread = unreadChanges.length > 0;
 
@@ -152,7 +167,18 @@ export function Track({
       </span>
       <span className={styles.title}>
         <span className={styles.nameRow}>
+          {unheardLabel && (
+            // Screen readers get the text after the name
+            <span aria-hidden="true" className={styles.unheardDot}>
+              <Tooltip id={unheardTooltipId}>{unheardLabel}</Tooltip>
+            </span>
+          )}
           <span className={styles.trackName}>{removeExtension(track.name)}</span>
+          {unheardLabel && (
+            <span className={styles.visuallyHidden}>
+              , {unheardLabel[0].toLowerCase() + unheardLabel.slice(1)}
+            </span>
+          )}
           {notesKind && (
             <span
               className={styleArray([styles.notesIcon, hasUnread && styles.notesIconUnread])}

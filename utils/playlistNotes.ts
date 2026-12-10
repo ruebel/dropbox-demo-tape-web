@@ -178,7 +178,10 @@ function getBaseline(data: PlaylistData, accountId: string): SeenMarks {
   return seen;
 }
 
-function isSameMarks(a: SeenMarks, b: SeenMarks) {
+/**
+ * Whether two sets of marks hold the same keys with the same values
+ */
+export function isSameMarks(a: Record<string, string>, b: Record<string, string>) {
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
 }

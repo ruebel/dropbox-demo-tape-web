@@ -1,9 +1,11 @@
 "use client";
 
 import { updatePlaylistAtom } from "@/state/playlists";
+import { currentUserAtom } from "@/state/users";
 import { mergeEditedTracks } from "@/utils/playlist";
+import { markAddedTracksHeard } from "@/utils/trackVersions";
 import { EnhancedFileMeta, Playlist } from "@/utils/types";
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 
 import { ButtonLink } from "@/components/ButtonLink/ButtonLink";
@@ -35,6 +37,7 @@ type TrackPickerProps = {
 
 function TrackPicker({ id, playlist }: TrackPickerProps) {
   const updatePlaylist = useSetAtom(updatePlaylistAtom);
+  const accountId = useAtomValue(currentUserAtom)?.account_id;
   const [selectedTracks, setSelectedTracks] = useState(playlist.data.tracks);
   const [isDirty, setIsDirty] = useState(false);
   const { push } = useRouter();
@@ -44,13 +47,13 @@ function TrackPicker({ id, playlist }: TrackPickerProps) {
     // changes the player saved while the page was open are kept
     await updatePlaylist({
       playlistId: id,
-      update: (latest) => ({
-        ...latest,
-        data: {
+      update: (latest) => {
+        const data = {
           ...latest.data,
           tracks: mergeEditedTracks(latest.data.tracks, selectedTracks),
-        },
-      }),
+        };
+        return { ...latest, data: markAddedTracksHeard(latest.data, data, accountId) };
+      },
     });
 
     push(playlistUrl(id));

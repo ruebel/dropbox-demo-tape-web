@@ -1,12 +1,13 @@
 import { Dropbox, DropboxResponseError } from "dropbox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { findFilesByName, getTrackLink } from "@/services/track";
+import { findFilesByName, getTrackLink, getTracksMetadata } from "@/services/track";
 import { FileMeta, PlaylistTrack } from "@/utils/types";
 
+const filesGetMetadata = vi.fn();
 const filesGetTemporaryLink = vi.fn();
 const filesSearchV2 = vi.fn();
-const dbx = { filesGetTemporaryLink, filesSearchV2 } as unknown as Dropbox;
+const dbx = { filesGetMetadata, filesGetTemporaryLink, filesSearchV2 } as unknown as Dropbox;
 
 const track = {
   id: "id:abc123",
@@ -164,5 +165,42 @@ describe("findFilesByName", () => {
       "/private/new/song.mp3",
       "/private/old/song.mp3",
     ]);
+  });
+});
+
+describe("getTracksMetadata", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const other = { ...track, id: "id:other" };
+
+  it("gets each file's metadata by its id, by track id", async () => {
+    filesGetMetadata.mockImplementation(async ({ path }: { path: string }) => ({
+      result: { ".tag": "file", id: path, rev: `rev-of-${path}` },
+    }));
+
+    const metas = await getTracksMetadata(dbx, [track, other]);
+
+    expect(filesGetMetadata).toHaveBeenCalledWith({ path: "id:abc123" });
+    expect(filesGetMetadata).toHaveBeenCalledWith({ path: "id:other" });
+    expect(metas.get("id:abc123")?.rev).toBe("rev-of-id:abc123");
+    expect(metas.get("id:other")?.rev).toBe("rev-of-id:other");
+  });
+
+  it("leaves out a file that is gone", async () => {
+    filesGetMetadata
+      .mockRejectedValueOnce(notFound())
+      .mockResolvedValueOnce({ result: { ".tag": "file", id: "id:other", rev: "1" } });
+
+    const metas = await getTracksMetadata(dbx, [track, other]);
+
+    expect([...metas.keys()]).toEqual(["id:other"]);
+  });
+
+  it("throws for other errors", async () => {
+    filesGetMetadata.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(getTracksMetadata(dbx, [track])).rejects.toBeInstanceOf(TypeError);
   });
 });

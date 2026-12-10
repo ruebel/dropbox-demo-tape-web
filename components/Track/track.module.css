@@ -112,6 +112,43 @@
   display: flex;
   gap: 6px;
   min-width: 0;
+  /* Anchors the dot of an unheard track */
+  position: relative;
+}
+
+/*
+ * The dot of a track someone else added or uploaded a new version of. It
+ * sits in the space left of the name, so the names stay lined up. The box is
+ * larger than the dot, to make its Tooltip easier to hover.
+ */
+.unheardDot {
+  height: 12px;
+  left: -12px;
+  position: absolute;
+  top: calc(50% - 6px);
+  width: 12px;
+  /* Hidden even when a failed track's row shows its error Tooltip */
+  --tooltip-display: none;
+}
+
+.unheardDot::before {
+  background-color: var(--highlight);
+  border-radius: 50%;
+  content: "";
+  height: 6px;
+  left: 3px;
+  position: absolute;
+  top: 3px;
+  width: 6px;
+}
+
+.unheardDot:hover {
+  --tooltip-display: block;
+}
+
+/* Moves the Tooltip so its arrow, made for a 30px anchor, points at the dot */
+.unheardDot [role="tooltip"] {
+  left: -9px;
 }
 
 .trackName {

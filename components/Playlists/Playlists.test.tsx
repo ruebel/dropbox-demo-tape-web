@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { users } from "dropbox";
 import { createStore, Provider } from "jotai";
 import { StrictMode, Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,8 +8,9 @@ import { downloadPlaylists, searchPlaylistFiles } from "@/services/playlists";
 import { Playlists } from "@/components/Playlists/Playlists";
 import { useCacheSync } from "@/hooks/useCacheSync";
 import { isAuthenticatedAtom } from "@/state/dropbox";
+import { currentUserAtom } from "@/state/users";
 import { transformFile } from "@/utils/file";
-import { FileMeta, Playlist } from "@/utils/types";
+import { FileMeta, Playlist, PlaylistTrack } from "@/utils/types";
 
 vi.mock("@/services/playlists", () => ({
   downloadPlaylists: vi.fn(),
@@ -44,9 +46,10 @@ function CacheSync() {
   return null;
 }
 
-function renderPlaylists() {
+function renderPlaylists(setUp?: (store: ReturnType<typeof createStore>) => void) {
   const store = createStore();
   store.set(isAuthenticatedAtom, true);
+  setUp?.(store);
   render(
     <StrictMode>
       <Provider store={store}>
@@ -149,5 +152,26 @@ describe("Playlists", () => {
     );
     const link = screen.getByRole("link", { name: /Playlist a/ });
     expect(link.contains(icons[0])).toBe(true);
+  });
+
+  it("marks the playlists with a track or a note that changed since the user saw it", async () => {
+    vi.mocked(downloadPlaylists).mockImplementation(async (_dbx, files) =>
+      files.map((file) => {
+        const playlist = makePlaylist(file);
+        const song = { id: "id:song", modifiedBy: "dbid:band", rev: "2" } as PlaylistTrack;
+        playlist.data.tracks = [song];
+        // In "a", someone else uploaded a new version since the user played it
+        playlist.data.heardBy = { "dbid:me": { [song.id]: file.id === "a" ? "1" : "2" } };
+        return playlist;
+      })
+    );
+    renderPlaylists((store) =>
+      store.set(currentUserAtom, { account_id: "dbid:me" } as users.FullAccount)
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Playlist a, new tracks or notes" })
+    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Playlist b" })).toBeTruthy();
   });
 });

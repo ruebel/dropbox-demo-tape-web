@@ -1,8 +1,32 @@
 import { searchFiles } from "@/services/file";
+import { mapWithConcurrency } from "@/utils/async";
 import { isPathNotFoundError } from "@/utils/error";
 import { getExtension, removeExtension } from "@/utils/file";
 import { FileMeta, PlaylistTrack } from "@/utils/types";
 import { Dropbox } from "dropbox";
+
+// How many metadata requests getTracksMetadata runs at a time
+const METADATA_CONCURRENCY = 4;
+
+/**
+ * Gets the current Dropbox metadata of each track's file by its file id,
+ * which stays the same when the file is moved or renamed. Returns it by
+ * track id. A file that is gone is left out. Throws for any other error.
+ */
+export async function getTracksMetadata(dbx: Dropbox, tracks: PlaylistTrack[]) {
+  const metas = new Map<string, FileMeta>();
+
+  await mapWithConcurrency(tracks, METADATA_CONCURRENCY, async (track) => {
+    try {
+      const { result } = await dbx.filesGetMetadata({ path: track.id });
+      if (result[".tag"] === "file") metas.set(track.id, result as FileMeta);
+    } catch (error) {
+      if (!isPathNotFoundError(error)) throw error;
+    }
+  });
+
+  return metas;
+}
 
 /**
  * Gets a temporary link to play a track. When the file is no longer at the
