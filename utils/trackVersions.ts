@@ -91,6 +91,29 @@ export function applyHeardMarks(
 }
 
 /**
+ * Marks the tracks that the person's edit added as heard by them, at their
+ * current version, so the person does not see their own additions as new.
+ * The added tracks are the ones `next` has and `previous` does not. Returns
+ * `next` as it is when the edit added none, or before the person is known.
+ */
+export function markAddedTracksHeard(
+  previous: PlaylistData,
+  next: PlaylistData,
+  accountId: string | undefined
+): PlaylistData {
+  if (!accountId) return next;
+
+  const previousIds = new Set(previous.tracks.map((track) => track.id));
+  const marks: HeardMarks = {};
+  for (const track of next.tracks) {
+    if (!previousIds.has(track.id) && track.rev) marks[track.id] = track.rev;
+  }
+  if (Object.keys(marks).length === 0) return next;
+
+  return applyHeardMarks(next, accountId, marks) ?? next;
+}
+
+/**
  * Gives the person a `heardBy` record with every current track marked
  * heard, when they have none. Returns undefined when they have one.
  */

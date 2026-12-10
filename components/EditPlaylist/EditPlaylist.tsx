@@ -6,6 +6,7 @@ import { TextInput } from "@/components/TextInput/TextInput";
 import { artistsAtom, updatePlaylistAtom } from "@/state/playlists";
 import { reconcileFolderTracks, sortTracksByPath } from "@/utils/folderSync";
 import { mergeEditedOrder, mergeEditedTracks } from "@/utils/playlist";
+import { markAddedTracksHeard } from "@/utils/trackVersions";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useRef, useState } from "react";
 
@@ -17,6 +18,7 @@ import { PlaylistImage } from "@/components/PlaylistImage/PlaylistImage";
 import { Progress } from "@/components/Progress/Progress";
 import { getFolderSyncErrorMessage } from "@/hooks/useFolderSync";
 import { dbxAtom } from "@/state/dropbox";
+import { currentUserAtom } from "@/state/users";
 import { Typeahead } from "@/components/Typeahead/Typeahead";
 import {
   FolderSort,
@@ -71,6 +73,7 @@ function EditPlaylistForm({ id, playlist }: EditPlaylistFormProps) {
   const [listError, setListError] = useState<unknown>(null);
   const artists = useAtomValue(artistsAtom);
   const dbx = useAtomValue(dbxAtom);
+  const accountId = useAtomValue(currentUserAtom)?.account_id;
 
   const { push } = useRouter();
 
@@ -163,18 +166,14 @@ function EditPlaylistForm({ id, playlist }: EditPlaylistFormProps) {
 
   async function handleSave() {
     // Applies only this page's edits to the latest saved playlist, so changes
-    // the player saved while the page was open are kept
+    // the player saved while the page was open are kept. Tracks the listing
+    // of subfolders added count as heard by the user who added them.
     await updatePlaylist({
       playlistId: id,
-      update: (latest) => ({
-        ...latest,
-        data: {
-          ...latest.data,
-          artist,
-          title,
-          ...mergeTracks(latest.data),
-        },
-      }),
+      update: (latest) => {
+        const data = { ...latest.data, artist, title, ...mergeTracks(latest.data) };
+        return { ...latest, data: markAddedTracksHeard(latest.data, data, accountId) };
+      },
     });
 
     push(playlistUrl(id));

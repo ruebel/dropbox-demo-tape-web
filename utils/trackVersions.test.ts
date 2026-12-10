@@ -5,6 +5,7 @@ import {
   applyHeardMarks,
   getUnheardKind,
   getUnheardTracks,
+  markAddedTracksHeard,
   withHeardBaseline,
 } from "@/utils/trackVersions";
 import { FileMeta, PlaylistData, PlaylistTrack } from "@/utils/types";
@@ -132,5 +133,29 @@ describe("withHeardBaseline", () => {
     const data = makeData({ heardBy: { [ME]: {} } });
 
     expect(withHeardBaseline(data, ME)).toBeUndefined();
+  });
+});
+
+describe("markAddedTracksHeard", () => {
+  const before = makeData({ heardBy: { [ME]: { [INTRO]: "2" } }, tracks: [makeTrack(INTRO, "2")] });
+
+  it("marks the tracks the edit added as heard by the person", () => {
+    const after = { ...before, tracks: [...before.tracks, makeTrack(OUTRO, "5")] };
+
+    expect(markAddedTracksHeard(before, after, ME).heardBy).toEqual({
+      [ME]: { [INTRO]: "2", [OUTRO]: "5" },
+    });
+  });
+
+  it("returns the data as it is when the edit added no track", () => {
+    const after = { ...before, title: "Renamed" };
+
+    expect(markAddedTracksHeard(before, after, ME)).toBe(after);
+  });
+
+  it("returns the data as it is before the person is known", () => {
+    const after = { ...before, tracks: [...before.tracks, makeTrack(OUTRO, "5")] };
+
+    expect(markAddedTracksHeard(before, after, undefined)).toBe(after);
   });
 });

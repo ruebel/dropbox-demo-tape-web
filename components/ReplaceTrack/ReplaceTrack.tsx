@@ -3,13 +3,16 @@ import { ButtonLink } from "@/components/ButtonLink/ButtonLink";
 import { ConfirmationButton } from "@/components/ConfirmationButton/ConfirmationButton";
 import { logError } from "@/hooks/useErrorTracking";
 import { dbxAtom } from "@/state/dropbox";
-import { updatePlaylistAtom, updatePlaylistTrackAtom } from "@/state/playlists";
+import { updatePlaylistAtom } from "@/state/playlists";
+import { currentUserAtom } from "@/state/users";
 import {
   getPathWithoutFileName,
   removeExtension,
   transformFile,
 } from "@/utils/file";
+import { replaceItemAtIndex } from "@/utils/list";
 import { styleArray } from "@/utils/style";
+import { markAddedTracksHeard } from "@/utils/trackVersions";
 import { FileMeta, Playlist, PlaylistTrack } from "@/utils/types";
 import { formatRelative } from "date-fns/formatRelative";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -36,7 +39,7 @@ type Status =
 export function ReplaceTrack({ playlist, track }: ReplaceTrackProps) {
   const dbx = useAtomValue(dbxAtom);
   const updatePlaylist = useSetAtom(updatePlaylistAtom);
-  const updatePlaylistTrack = useSetAtom(updatePlaylistTrackAtom);
+  const accountId = useAtomValue(currentUserAtom)?.account_id;
   const [status, setStatus] = useState<Status>("idle");
   const [matches, setMatches] = useState<FileMeta[]>([]);
 
@@ -65,13 +68,21 @@ export function ReplaceTrack({ playlist, track }: ReplaceTrackProps) {
     }
   }
 
+  // The new file counts as heard by the user who picked it
   function handleReplace(file: FileMeta) {
     save(
-      updatePlaylistTrack({
+      updatePlaylist({
         playlistId: playlist.meta.id,
-        trackId: track.id,
-        // A new entry, so the old duration and error do not carry over
-        update: () => transformFile({ ...file, ".tag": "file" }),
+        update: (p) => {
+          const index = p.data.tracks.findIndex((t) => t.id === track.id);
+          if (index === -1) return undefined;
+
+          // A new entry, so the old duration and error do not carry over
+          const replacement = transformFile({ ...file, ".tag": "file" });
+          const tracks = replaceItemAtIndex(p.data.tracks, index, replacement);
+          const data = markAddedTracksHeard(p.data, { ...p.data, tracks }, accountId);
+          return { ...p, data };
+        },
       })
     );
   }
