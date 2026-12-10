@@ -3,6 +3,7 @@ import { users } from "dropbox";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getUsers } from "@/services/user";
 import { PlaylistDetails } from "@/components/PlaylistDetails/PlaylistDetails";
 import {
   audioPostionAtom,
@@ -19,6 +20,7 @@ import { AudioState, Playlist, PlaylistTrack } from "@/utils/types";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 // The panel has its own tests
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("@/services/user", () => ({ getUsers: vi.fn() }));
 
 type Store = ReturnType<typeof createStore>;
 
@@ -177,8 +179,16 @@ describe("PlaylistDetails", () => {
     });
   });
 
-  it("marks the tracks someone else added or updated since the user played them", () => {
-    const band = { modifiedBy: "dbid:band", rev: "2" };
+  it("marks the tracks someone else added or updated since the user played them", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-10T12:00:00Z"), toFake: ["Date"] });
+    vi.mocked(getUsers).mockResolvedValue([
+      { account_id: "dbid:band", name: { display_name: "Sam Lee" } } as users.BasicAccount,
+    ]);
+    const band = {
+      modifiedBy: "dbid:band",
+      rev: "2",
+      sharing_info: { modified_by: "dbid:band", parent_shared_folder_id: "1", read_only: false },
+    };
     const store = makeStore();
     store.set(playlistsAtom, [
       {
@@ -196,7 +206,14 @@ describe("PlaylistDetails", () => {
     store.set(currentUserAtom, { account_id: "dbid:me" } as users.FullAccount);
     renderPage(store);
 
-    expect(row("Bridge").textContent).toContain("Bridge, new version");
+    // The uploader's name comes from a request for it
+    await vi.waitFor(() =>
+      expect(row("Bridge").textContent).toContain(
+        "Bridge, new version updated by Sam Lee on Oct 1"
+      )
+    );
+    expect(getUsers).toHaveBeenCalledWith(expect.anything(), ["dbid:band"]);
     expect(row("Intro").textContent).not.toContain("new");
+    vi.useRealTimers();
   });
 });

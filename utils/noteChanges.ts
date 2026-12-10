@@ -34,7 +34,7 @@ function joinFields(fields: TrackNoteField[]) {
 /**
  * "Dec 9", with the year when it is not this year: "Dec 9, 2025"
  */
-function formatDay(date: Date, now: Date) {
+export function formatDay(date: Date, now: Date) {
   return format(date, isSameYear(date, now) ? "MMM d" : "MMM d, yyyy");
 }
 

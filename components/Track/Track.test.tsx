@@ -8,7 +8,8 @@ import {
   playingTrackIdAtom,
   sessionTrackErrorsAtom,
 } from "@/state/audio";
-import { AudioState, PlaylistTrack } from "@/utils/types";
+import { usersAtom } from "@/state/users";
+import { AudioState, PlaylistTrack, UserMap } from "@/utils/types";
 
 function makeTrack(error?: string) {
   return {
@@ -228,21 +229,33 @@ describe("Track", () => {
   });
 
   it.each([
-    { label: "New track", unheard: "new" as const },
-    { label: "New version", unheard: "updated" as const },
-  ])("shows a dot for a $unheard track, with $label", ({ label, unheard }) => {
+    { label: "New track uploaded by Sam Lee on Oct 1", unheard: "new" as const },
+    { label: "New version updated by Sam Lee on Oct 1", unheard: "updated" as const },
+  ])("shows a dot for a $unheard track: $label", ({ label, unheard }) => {
+    vi.useFakeTimers({ now: new Date("2026-12-10T12:00:00Z"), toFake: ["Date"] });
+    const store = createStore();
+    store.set(usersAtom, {
+      "dbid:band": { account_id: "dbid:band", name: { display_name: "Sam Lee" } },
+    } as unknown as UserMap);
+    const track = {
+      ...makeTrack(),
+      sharing_info: { modified_by: "dbid:band", parent_shared_folder_id: "1", read_only: false },
+    };
     render(
-      <Provider store={createStore()}>
-        <Track index={1} onClick={() => {}} track={makeTrack()} unheard={unheard} />
+      <Provider store={store}>
+        <Track index={1} onClick={() => {}} track={track} unheard={unheard} />
       </Provider>
     );
+    vi.useRealTimers();
 
     const dot = screen.getByRole("button").querySelector("[class*=unheardDot]");
     // Shown on hover, and hidden from screen readers
     expect(dot?.querySelector("[role=tooltip]")?.textContent).toBe(label);
     expect(dot?.getAttribute("aria-hidden")).toBe("true");
     // Read by screen readers after the track name
-    expect(screen.getByRole("button").textContent).toContain(`Song, ${label.toLowerCase()}`);
+    expect(screen.getByRole("button").textContent).toContain(
+      `Song, ${label[0].toLowerCase()}${label.slice(1)}`
+    );
   });
 
   it("shows no dot for a track the user heard", () => {

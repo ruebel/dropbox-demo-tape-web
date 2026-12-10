@@ -14,7 +14,7 @@ import {
 import { userByIdAtom } from "@/state/users";
 import { getModifiedBy, removeExtension } from "@/utils/file";
 import { styleArray } from "@/utils/style";
-import { UnheardKind } from "@/utils/trackVersions";
+import { describeUnheard, UnheardKind } from "@/utils/trackVersions";
 import { getMMSSFromMs } from "@/utils/time";
 import { formatRelative } from "date-fns/formatRelative";
 import { useAtomValue } from "jotai";
@@ -32,12 +32,6 @@ function getNotesKind(hasNote: boolean, hasLyrics: boolean, hasChords: boolean) 
   if (kinds.length < 3) return kinds.join(" and ") || null;
   return `${kinds[0]}, ${kinds[1]}, and ${kinds[2]}`;
 }
-
-// The hover text of the dot for an unheard track
-const UNHEARD_LABELS: Record<UnheardKind, string> = {
-  new: "New track",
-  updated: "New version",
-};
 
 type TrackProps = {
   // The folder the track's file is in, shown under the title
@@ -103,6 +97,9 @@ export function Track({
   const hasErrorTooltip = !!error && showErrorTooltip;
   const notesTooltipId = useId();
   const unheardTooltipId = useId();
+  // Who uploaded the file and when, for the hover text of the dot
+  const unheardLabel =
+    unheard && describeUnheard(unheard, user?.name.display_name, track.server_modified);
   const notesKind = getNotesKind(hasNote, hasLyrics, hasChords);
   const hasUnread = unreadChanges.length > 0;
 
@@ -164,16 +161,16 @@ export function Track({
       </span>
       <span className={styles.title}>
         <span className={styles.nameRow}>
-          {unheard && (
+          {unheardLabel && (
             // Screen readers get the text after the name
             <span aria-hidden="true" className={styles.unheardDot}>
-              <Tooltip id={unheardTooltipId}>{UNHEARD_LABELS[unheard]}</Tooltip>
+              <Tooltip id={unheardTooltipId}>{unheardLabel}</Tooltip>
             </span>
           )}
           <span className={styles.trackName}>{removeExtension(track.name)}</span>
-          {unheard && (
+          {unheardLabel && (
             <span className={styles.visuallyHidden}>
-              , {UNHEARD_LABELS[unheard].toLowerCase()}
+              , {unheardLabel[0].toLowerCase() + unheardLabel.slice(1)}
             </span>
           )}
           {notesKind && (

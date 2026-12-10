@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { transformFile } from "@/utils/file";
 import {
   applyHeardMarks,
+  describeUnheard,
   getUnheardKind,
   getUnheardTracks,
   markAddedTracksHeard,
@@ -157,5 +158,24 @@ describe("markAddedTracksHeard", () => {
     const after = { ...before, tracks: [...before.tracks, makeTrack(OUTRO, "5")] };
 
     expect(markAddedTracksHeard(before, after, undefined)).toBe(after);
+  });
+});
+
+describe("describeUnheard", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+
+  it("names the uploader and the day for a new track and a new version", () => {
+    expect(describeUnheard("new", "Sam Lee", "2026-12-09T10:00:00Z", now)).toBe(
+      "New track uploaded by Sam Lee on Dec 9"
+    );
+    expect(describeUnheard("updated", "Sam Lee", "2026-12-09T10:00:00Z", now)).toBe(
+      "New version updated by Sam Lee on Dec 9"
+    );
+  });
+
+  it("says someone without a known name, and the year when it is not this year", () => {
+    expect(describeUnheard("new", undefined, "2025-03-03T10:00:00Z", now)).toBe(
+      "New track uploaded by someone on Mar 3, 2025"
+    );
   });
 });

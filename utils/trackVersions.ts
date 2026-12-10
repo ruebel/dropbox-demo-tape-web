@@ -1,3 +1,4 @@
+import { formatDay } from "@/utils/noteChanges";
 import { isSameMarks } from "@/utils/playlistNotes";
 import { PlaylistData, PlaylistTrack } from "@/utils/types";
 
@@ -34,6 +35,25 @@ export function getUnheardKind(
   const rev = heard[track.id];
   if (rev === undefined) return "new";
   return rev === track.rev ? null : "updated";
+}
+
+/**
+ * Says why a track is unheard, with who uploaded its file and when: "New
+ * track uploaded by Sam Lee on Dec 9" or "New version updated by Sam Lee on
+ * Dec 9". The app does not know who added a track, so a new track names its
+ * uploader too. A person without a known name is "someone".
+ */
+export function describeUnheard(
+  kind: UnheardKind,
+  uploaderName: string | undefined,
+  uploadedAt: string,
+  now = new Date()
+) {
+  const name = uploaderName ?? "someone";
+  const day = formatDay(new Date(uploadedAt), now);
+  return kind === "new"
+    ? `New track uploaded by ${name} on ${day}`
+    : `New version updated by ${name} on ${day}`;
 }
 
 /**

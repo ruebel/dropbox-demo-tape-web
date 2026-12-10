@@ -20,7 +20,7 @@ import { trackTextsAtom, unreadChangesAtom } from "@/state/trackNotes";
 import { unheardTracksAtom } from "@/state/trackVersions";
 import { getUnknownUsersAtom, usersAtom } from "@/state/users";
 import { HOME } from "@/utils/constants";
-import { getPathWithoutFileName } from "@/utils/file";
+import { getModifiedBy, getPathWithoutFileName } from "@/utils/file";
 import { describeNoteChanges } from "@/utils/noteChanges";
 import { Playlist } from "@/utils/types";
 import { editPlaylistUrl } from "@/utils/url";
@@ -67,8 +67,17 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
   const unheardTracks = useAtomValue(unheardTracksAtom(id));
   const users = useAtomValue(usersAtom);
   const fetchUsers = useSetAtom(getUnknownUsersAtom);
-  // The people who changed unread texts, for their names
-  const authorIds = [...new Set([...unreadChanges.values()].flat().map((c) => c.updatedBy))]
+  // The people who changed unread texts or uploaded unheard tracks, for
+  // their names
+  const authorIds = [
+    ...new Set([
+      ...[...unreadChanges.values()].flat().map((c) => c.updatedBy),
+      ...(playlist?.data.tracks ?? [])
+        .filter((t) => unheardTracks.has(t.id))
+        .map(getModifiedBy),
+    ]),
+  ]
+    .filter(Boolean)
     .sort()
     .join("\n");
 
