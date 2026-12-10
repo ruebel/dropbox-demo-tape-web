@@ -16,6 +16,8 @@ import { SortPlaylists } from "@/components/Playlists/SortPlaylists";
 import { Progress } from "@/components/Progress/Progress";
 import { Search } from "@/components/Search/Search";
 import { SyncedFolder } from "@/components/SyncedFolder/SyncedFolder";
+import { UnreadDot } from "@/components/UnreadDot/UnreadDot";
+import { playlistsWithChangesAtom } from "@/state/playlistChanges";
 import { usersAtom } from "@/state/users";
 import { sortPlaylists } from "@/utils/sorting";
 import { playlistUrl } from "@/utils/url";
@@ -30,6 +32,7 @@ export function Playlists() {
   const syncError = useAtomValue(playlistSyncErrorAtom);
   const refreshPlaylists = useSetAtom(dbPlaylistFilesAtom);
   const users = useAtomValue(usersAtom);
+  const playlistsWithChanges = useAtomValue(playlistsWithChangesAtom);
   const [query, setQuery] = useState("");
   const playlistSort = useAtomValue(sortPlaylistsAtom);
 
@@ -98,7 +101,12 @@ export function Playlists() {
                 <div className={styles.playlist}>
                   <PlaylistImage playlist={playlist} size={50} />
                   <div className={styles.title}>
-                    <h3>{playlist.data.title}</h3>
+                    <h3>
+                      {playlist.data.title}
+                      {playlistsWithChanges.has(playlist.meta.id) && (
+                        <UnreadDot label="new tracks or notes" />
+                      )}
+                    </h3>
                     <span className={styles.path}>
                       {playlist.data.folder ? (
                         <SyncedFolder folder={playlist.data.folder}>
