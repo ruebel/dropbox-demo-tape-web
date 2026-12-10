@@ -8,6 +8,7 @@ import { PlayIcon } from "@/components/icons/PlayIcon";
 import { Tooltip } from "@/components/Tooltip/Tooltip";
 import {
   audioStateAtom,
+  playingPlaylistIdAtom,
   playingTrackIdAtom,
   sessionTrackErrorsAtom,
 } from "@/state/audio";
@@ -59,6 +60,9 @@ type TrackProps = {
   // onDoubleClick, as on a desktop. Without it, a click plays or pauses, as
   // on a phone.
   onSelect?: (id: string) => void;
+  // The playlist the row is in. The row shows as playing only when this
+  // playlist is the one playing, because a file can be in more than one.
+  playlistId: string;
   // False when the error message is already shown next to the track
   showErrorTooltip?: boolean;
   track: PlaylistTrack;
@@ -78,14 +82,16 @@ export function Track({
   onDoubleClick,
   onNotesClick,
   onSelect,
+  playlistId,
   showErrorTooltip = true,
   track,
   unheard = null,
   unreadChanges = [],
 }: TrackProps) {
   const user = useAtomValue(userByIdAtom(getModifiedBy(track)));
+  const playingPlaylistId = useAtomValue(playingPlaylistIdAtom);
   const playingTrackId = useAtomValue(playingTrackIdAtom);
-  const isPlaying = playingTrackId === track.id;
+  const isPlaying = playingPlaylistId === playlistId && playingTrackId === track.id;
   const audioState = useAtomValue(audioStateAtom);
   // The current track is playing or about to
   const isSounding =

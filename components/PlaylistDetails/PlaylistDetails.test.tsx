@@ -216,4 +216,18 @@ describe("PlaylistDetails", () => {
     expect(row("Intro").textContent).not.toContain("new");
     vi.useRealTimers();
   });
+
+  it("does not show a track as playing when it plays from another playlist", () => {
+    const store = makeStore({ state: "playing", track: intro });
+    store.set(playingPlaylistIdAtom, "id:other");
+    renderPage(store);
+
+    expect(row("Intro").className).not.toContain("trackPlaying");
+  });
+
+  it("shows the playing track as playing", () => {
+    renderPage(makeStore({ state: "playing", track: intro }));
+
+    expect(row("Intro").className).toContain("trackPlaying");
+  });
 });

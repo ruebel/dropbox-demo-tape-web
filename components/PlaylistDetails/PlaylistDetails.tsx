@@ -216,6 +216,7 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
                 onSelect={isPhone ? undefined : handleSelect}
                 showErrorTooltip={!isMissing}
                 folder={getPathWithoutFileName(track.path)}
+                playlistId={id}
                 track={track}
                 unheard={unheardTracks.get(track.id)}
               />

@@ -5,11 +5,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Track } from "@/components/Track/Track";
 import {
   audioStateAtom,
+  playingPlaylistIdAtom,
   playingTrackIdAtom,
   sessionTrackErrorsAtom,
 } from "@/state/audio";
 import { usersAtom } from "@/state/users";
 import { AudioState, PlaylistTrack, UserMap } from "@/utils/types";
+
+const PLAYLIST = "id:demos";
 
 function makeTrack(error?: string) {
   return {
@@ -26,6 +29,7 @@ function renderTrack(track: PlaylistTrack, showErrorTooltip?: boolean) {
   render(
     <Provider store={createStore()}>
       <Track
+        playlistId={PLAYLIST}
         index={1}
         onClick={() => {}}
         showErrorTooltip={showErrorTooltip}
@@ -73,7 +77,7 @@ describe("Track", () => {
     });
     render(
       <Provider store={store}>
-        <Track index={1} onClick={() => {}} track={makeTrack()} />
+        <Track playlistId={PLAYLIST} index={1} onClick={() => {}} track={makeTrack()} />
       </Provider>
     );
 
@@ -86,6 +90,7 @@ describe("Track", () => {
     render(
       <Provider store={createStore()}>
         <Track
+          playlistId={PLAYLIST}
           folder="/Demos/Disc 1"
           index={1}
           onClick={() => {}}
@@ -105,15 +110,17 @@ describe("Track", () => {
     const PAUSE = "M6 19h4V5H6zm8-14v14h4V5z";
     const HEADSET = "M12 1c";
 
-    function renderNumber(audioState?: AudioState, error?: string) {
+    // `playingFrom` is the playlist the track plays from
+    function renderNumber(audioState?: AudioState, error?: string, playingFrom = PLAYLIST) {
       const store = createStore();
       if (audioState) {
+        store.set(playingPlaylistIdAtom, playingFrom);
         store.set(playingTrackIdAtom, "track-1");
         store.set(audioStateAtom, audioState);
       }
       render(
         <Provider store={store}>
-          <Track index={7} onClick={() => {}} track={makeTrack(error)} />
+          <Track playlistId={PLAYLIST} index={7} onClick={() => {}} track={makeTrack(error)} />
         </Provider>
       );
     }
@@ -137,6 +144,14 @@ describe("Track", () => {
 
       expect(cell("numberResting")).toMatch(HEADSET);
       expect(cell("numberHover")).toBe(PAUSE);
+    });
+
+    it("shows the number when the same file plays from another playlist", () => {
+      renderNumber("playing", undefined, "id:other");
+
+      expect(cell("numberResting")).toBe("7");
+      expect(cell("numberHover")).toBe(PLAY);
+      expect(screen.getByRole("button").className).not.toContain("trackPlaying");
     });
 
     it("shows a headset while the track loads, and play on hover", () => {
@@ -180,6 +195,7 @@ describe("Track", () => {
     render(
       <Provider store={createStore()}>
         <Track
+          playlistId={PLAYLIST}
           hasChords={hasChords}
           hasLyrics={hasLyrics}
           hasNote={hasNote}
@@ -210,6 +226,7 @@ describe("Track", () => {
     render(
       <Provider store={createStore()}>
         <Track
+          playlistId={PLAYLIST}
           hasNote={true}
           index={1}
           onClick={() => {}}
@@ -243,7 +260,7 @@ describe("Track", () => {
     };
     render(
       <Provider store={store}>
-        <Track index={1} onClick={() => {}} track={track} unheard={unheard} />
+        <Track playlistId={PLAYLIST} index={1} onClick={() => {}} track={track} unheard={unheard} />
       </Provider>
     );
     vi.useRealTimers();
@@ -267,7 +284,13 @@ describe("Track", () => {
   it("does not color the notes icon without unread changes", () => {
     render(
       <Provider store={createStore()}>
-        <Track hasNote={true} index={1} onClick={() => {}} track={makeTrack()} />
+        <Track
+          hasNote={true}
+          index={1}
+          onClick={() => {}}
+          playlistId={PLAYLIST}
+          track={makeTrack()}
+        />
       </Provider>
     );
 
@@ -281,6 +304,7 @@ describe("Track", () => {
     render(
       <Provider store={createStore()}>
         <Track
+          playlistId={PLAYLIST}
           hasNote={true}
           index={1}
           onClick={onClick}
@@ -306,7 +330,13 @@ describe("Track", () => {
     const onClick = vi.fn();
     render(
       <Provider store={createStore()}>
-        <Track hasNote={true} index={1} onClick={onClick} track={makeTrack()} />
+        <Track
+          hasNote={true}
+          index={1}
+          onClick={onClick}
+          playlistId={PLAYLIST}
+          track={makeTrack()}
+        />
       </Provider>
     );
 
@@ -328,7 +358,13 @@ describe("Track", () => {
       const handlers = { onClick: vi.fn(), onDoubleClick: vi.fn(), onSelect: vi.fn() };
       render(
         <Provider store={createStore()}>
-          <Track index={1} isSelected={isSelected} track={makeTrack()} {...handlers} />
+          <Track
+            index={1}
+            isSelected={isSelected}
+            playlistId={PLAYLIST}
+            track={makeTrack()}
+            {...handlers}
+          />
         </Provider>
       );
       return handlers;
