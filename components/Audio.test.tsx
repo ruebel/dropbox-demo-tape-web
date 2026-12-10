@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { DropboxResponseError } from "dropbox";
+import { DropboxResponseError, users } from "dropbox";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +19,7 @@ import {
 import { isAuthenticatedAtom } from "@/state/dropbox";
 import { brokenImageIdsAtom, imageMapAtom } from "@/state/image";
 import { playlistsAtom } from "@/state/playlists";
+import { currentUserAtom } from "@/state/users";
 import { MEDIA_ERROR } from "@/utils/error";
 import { transformFile } from "@/utils/file";
 import {
@@ -247,6 +248,20 @@ describe("Audio", () => {
     await act(async () => load.resolve("https://dl.test/first.mp3"));
 
     expect(store.get(sessionTrackErrorsAtom)).toEqual({});
+  });
+
+  it("saves that the user heard the version of the track that loaded", async () => {
+    const load = deferredLink(first);
+    vi.mocked(getTrackLink).mockReturnValue(load.promise);
+    renderAudio({
+      setUp: (store) => store.set(currentUserAtom, { account_id: "dbid:me" } as users.FullAccount),
+    });
+
+    await act(async () => load.resolve("https://dl.test/first.mp3"));
+
+    await vi.waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
+    const saved: PlaylistData = vi.mocked(uploadFile).mock.calls[0][1];
+    expect(saved.heardBy).toEqual({ "dbid:me": { [first.id]: "1", [second.id]: "1" } });
   });
 
   it("ignores a play request that a newer load interrupted", async () => {

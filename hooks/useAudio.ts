@@ -10,7 +10,7 @@ import {
 } from "@/state/audio";
 import { playlistAtom, updatePlaylistTrackAtom } from "@/state/playlists";
 import { trackStartsAtom } from "@/state/selection";
-import { updateTrackMeta } from "@/utils/file";
+import { saveTrackLoadAtom } from "@/state/trackVersions";
 import { FileMeta, PlaylistTrack, TrackErrorCode } from "@/utils/types";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 
@@ -24,6 +24,7 @@ export function useAudio() {
   const [playingTrackId, setPlayingTrackId] = useAtom(playingTrackIdAtom);
   const playlist = useAtomValue(playlistAtom(playingPlaylistId));
   const updatePlaylistTrack = useSetAtom(updatePlaylistTrackAtom);
+  const saveTrackLoad = useSetAtom(saveTrackLoadAtom);
   const setSessionTrackErrors = useSetAtom(sessionTrackErrorsAtom);
   const [audioState, setAudioState] = useAtom(audioStateAtom);
   const setSeekTo = useSetAtom(seekToAtom);
@@ -154,10 +155,10 @@ export function useAudio() {
   }
 
   function onUpdateTrackMeta(meta: FileMeta) {
-    if (!track) return;
+    if (!playlist || !track) return;
 
-    // Undefined when the track is unchanged and has no error to clear
-    updatePlayingTrack((t) => updateTrackMeta(t, meta));
+    // Saves the file's metadata, and that the user heard this version
+    void saveTrackLoad({ meta, playlistId: playlist.meta.id, trackId: track.id });
 
     // The track loaded, so a session error from an earlier try is out of date
     const trackId = track.id;
