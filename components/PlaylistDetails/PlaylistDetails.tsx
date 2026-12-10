@@ -12,6 +12,7 @@ import { useDeletePlaylist } from "@/hooks/useDeletePlaylist";
 import { logError } from "@/hooks/useErrorTracking";
 import { useFolderSync } from "@/hooks/useFolderSync";
 import { useIsPhone } from "@/hooks/useIsPhone";
+import { useRefreshTrackVersions } from "@/hooks/useRefreshTrackVersions";
 import { notesSettingsAtom } from "@/state/notes";
 import { playlistAtom } from "@/state/playlists";
 import { selectedTrackAtom } from "@/state/selection";
@@ -56,6 +57,7 @@ export function PlaylistDetails({ id }: PlaylistDetailsProps) {
     onDeletePlaylist,
   } = useDeletePlaylist();
   const { errorMessage, isSyncing } = useFolderSync(id);
+  useRefreshTrackVersions(id);
   const [{ isPanelOpen: isNotesOpen }, setNotesSettings] =
     useAtom(notesSettingsAtom);
   // The notes panel loads the notes, even while it is closed
