@@ -5,6 +5,7 @@ import { playlistAtom, updatePlaylistAtom } from "@/state/playlists";
 import { currentUserAtom } from "@/state/users";
 import { applyTrackMetas, updateTrackMeta } from "@/utils/file";
 import { replaceItemAtIndex } from "@/utils/list";
+import { moveTrackNotes } from "@/utils/playlistNotes";
 import {
   applyHeardMarks,
   getUnheardTracks,
@@ -97,8 +98,9 @@ type TrackLoad = {
 /**
  * Saves what a track's load found, in one save: the file's current
  * metadata (see updateTrackMeta), and that the user heard this version.
- * The track's id changes to the file's id when they differ. Never throws: a
- * failed save is logged.
+ * The track's id changes to the file's id when they differ, and its notes
+ * and everyone's read marks move with it. Never throws: a failed save is
+ * logged.
  */
 export const saveTrackLoadAtom = atom(
   null,
@@ -115,9 +117,10 @@ export const saveTrackLoadAtom = atom(
 
           const updated = updateTrackMeta(tracks[index], meta);
           const track = updated ?? tracks[index];
-          const data = updated
+          const withTrack = updated
             ? { ...latest.data, tracks: replaceItemAtIndex(tracks, index, updated) }
             : latest.data;
+          const data = moveTrackNotes(withTrack, trackId, track.id) ?? withTrack;
           const marked =
             accountId && track.rev
               ? applyHeardMarks(data, accountId, { [track.id]: track.rev })

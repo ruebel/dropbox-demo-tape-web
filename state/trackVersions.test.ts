@@ -213,8 +213,15 @@ describe("saveTrackLoadAtom", () => {
     expect(uploadFile).not.toHaveBeenCalled();
   });
 
-  it("marks the file's id when the track's id changed", async () => {
-    const store = makeStore(makePlaylist({ heardBy: heardAll }));
+  it("moves the marks and notes to the file's id when the track's id changed", async () => {
+    const note = { text: "Louder.", updatedAt: "t1", updatedBy: BAND };
+    const store = makeStore(
+      makePlaylist({
+        heardBy: heardAll,
+        readBy: { [ME]: { [`${intro.id}:note`]: "t1" } },
+        trackNotes: { [intro.id]: { note } },
+      })
+    );
 
     await store.set(saveTrackLoadAtom, {
       meta: makeMeta("id:new", "1"),
@@ -224,6 +231,8 @@ describe("saveTrackLoadAtom", () => {
 
     expect(savedData(store).tracks[0].id).toBe("id:new");
     expect(savedData(store).heardBy?.[ME]).toEqual({ "id:new": "1", [outro.id]: "1" });
+    expect(savedData(store).trackNotes).toEqual({ "id:new": { note } });
+    expect(savedData(store).readBy).toEqual({ [ME]: { "id:new:note": "t1" } });
   });
 
   it("logs a failed save instead of throwing", async () => {
