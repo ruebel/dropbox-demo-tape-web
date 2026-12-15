@@ -7,7 +7,6 @@ import {
   playlistsAtom,
   sortPlaylistsAtom,
 } from "@/state/playlists";
-import { formatRelative } from "date-fns/formatRelative";
 import { useAtomValue, useSetAtom } from "jotai";
 
 import { List } from "@/components/List/List";
@@ -17,8 +16,8 @@ import { Progress } from "@/components/Progress/Progress";
 import { Search } from "@/components/Search/Search";
 import { SyncedFolder } from "@/components/SyncedFolder/SyncedFolder";
 import { UnreadDot } from "@/components/UnreadDot/UnreadDot";
+import { UpdatedBy } from "@/components/UpdatedBy/UpdatedBy";
 import { playlistsWithChangesAtom } from "@/state/playlistChanges";
-import { usersAtom } from "@/state/users";
 import { sortPlaylists } from "@/utils/sorting";
 import { playlistUrl } from "@/utils/url";
 import Link from "next/link";
@@ -31,7 +30,6 @@ export function Playlists() {
   const isSyncing = useAtomValue(isSyncingPlaylistsAtom);
   const syncError = useAtomValue(playlistSyncErrorAtom);
   const refreshPlaylists = useSetAtom(dbPlaylistFilesAtom);
-  const users = useAtomValue(usersAtom);
   const playlistsWithChanges = useAtomValue(playlistsWithChangesAtom);
   const [query, setQuery] = useState("");
   const playlistSort = useAtomValue(sortPlaylistsAtom);
@@ -87,12 +85,8 @@ export function Playlists() {
         getKey={(playlist) => playlist.meta.id}
         items={playlists}
         itemRenderer={(playlist) => {
-          const user =
-            users?.[
-              playlist.meta.modifiedBy ||
-                playlist.meta?.sharing_info?.modified_by ||
-                ""
-            ];
+          const modifiedBy =
+            playlist.meta.modifiedBy || playlist.meta.sharing_info?.modified_by;
           const subtitle = playlist.data.artist || playlist.meta.path_display;
 
           return (
@@ -118,18 +112,10 @@ export function Playlists() {
                     </span>
                   </div>
                   <div className={styles.updated}>
-                    <div>
-                      Updated{" "}
-                      {formatRelative(
-                        new Date(playlist.meta.server_modified),
-                        new Date()
-                      )}
-                    </div>
-                    {user && (
-                      <div className={styles.modified}>
-                        by {user.name.display_name}
-                      </div>
-                    )}
+                    <UpdatedBy
+                      accountId={modifiedBy}
+                      updatedAt={playlist.meta.server_modified}
+                    />
                   </div>
                 </div>
               </Link>
