@@ -74,6 +74,7 @@ describe("ReplaceTrack", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     vi.clearAllMocks();
   });
@@ -111,6 +112,21 @@ describe("ReplaceTrack", () => {
     expect(screen.getAllByText(/Only you can access this file/)).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Use this file" })).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Remove track" })).toBeTruthy();
+  });
+
+  it("shows the day each match was last changed", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-10T12:00:00Z"), toFake: ["Date"] });
+    vi.mocked(findFilesByName).mockResolvedValue([
+      file("/Band/new/Love So Big.mp3", SHARED_FOLDER),
+      { ...file("/Band/2025/Love So Big.mp3", SHARED_FOLDER), server_modified: "2025-03-02T12:00:00Z" },
+    ]);
+    renderReplaceTrack();
+
+    fireEvent.click(screen.getByRole("button", { name: "Find file" }));
+
+    expect(await screen.findByText("Updated Nov 1")).toBeTruthy();
+    // A day in an earlier year has the year
+    expect(screen.getByText("Updated Mar 2, 2025")).toBeTruthy();
   });
 
   it("replaces the track in place with a fresh entry", async () => {
