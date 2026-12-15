@@ -41,6 +41,18 @@
   top: 100%;
 }
 
+/* Lined up with the anchor's right edge, so it opens to the left */
+.alignEnd {
+  left: auto;
+  right: 0;
+}
+
+/* Points down near the anchor's right edge (the center of a 30px anchor) */
+.alignEnd::after {
+  left: auto;
+  right: 9px;
+}
+
 @keyframes tooltip-wait {
   from {
     visibility: hidden;
