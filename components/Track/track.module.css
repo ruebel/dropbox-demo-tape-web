@@ -194,7 +194,7 @@
 }
 
 .folder {
-  /* Matches the name of who updated the track */
+  /* Dimmer than the track name */
   color: var(--muted);
   /* Right to left, so a long path is cut at its start and keeps its last
      folders */
@@ -215,18 +215,13 @@
   color: var(--secondary);
 }
 
+/* The avatar of who last changed the file, then the day of the change */
 .updated {
   color: var(--secondary);
-  display: grid;
   font-size: 11px;
   line-height: 15px;
-  text-align: right;
 
   @container (max-width: 768px) {
     display: none;
   }
-}
-
-.updatedBy {
-  color: var(--muted);
 }

@@ -25,6 +25,12 @@ function makeTrack(error?: string) {
   } as PlaylistTrack;
 }
 
+// The Tooltip on the error icon, or null. Each row also has Tooltips for its
+// date and avatar.
+function getErrorTooltip() {
+  return document.querySelector("[class*=errorIcon] [role=tooltip]");
+}
+
 function renderTrack(track: PlaylistTrack, showErrorTooltip?: boolean) {
   render(
     <Provider store={createStore()}>
@@ -45,7 +51,7 @@ describe("Track", () => {
   it("describes a failed track with its error message", () => {
     renderTrack(makeTrack("This file was moved or deleted in Dropbox"));
 
-    expect(screen.getByRole("tooltip", { hidden: true }).textContent).toBe(
+    expect(getErrorTooltip()?.textContent).toBe(
       "This file was moved or deleted in Dropbox"
     );
     const button = screen.getByRole("button");
@@ -56,17 +62,17 @@ describe("Track", () => {
     );
   });
 
-  it("has no tooltip when the track has no error", () => {
+  it("has no error tooltip when the track has no error", () => {
     renderTrack(makeTrack());
 
-    expect(screen.queryByRole("tooltip", { hidden: true })).toBeNull();
+    expect(getErrorTooltip()).toBeNull();
     expect(screen.getByRole("button").getAttribute("aria-describedby")).toBeNull();
   });
 
-  it("leaves out the tooltip when the message is shown elsewhere", () => {
+  it("leaves out the error tooltip when the message is shown elsewhere", () => {
     renderTrack(makeTrack("This file was moved or deleted in Dropbox"), false);
 
-    expect(screen.queryByRole("tooltip", { hidden: true })).toBeNull();
+    expect(getErrorTooltip()).toBeNull();
     expect(screen.getByRole("button").getAttribute("aria-describedby")).toBeNull();
   });
 
@@ -81,7 +87,7 @@ describe("Track", () => {
       </Provider>
     );
 
-    expect(screen.getByRole("tooltip", { hidden: true }).textContent).toBe(
+    expect(getErrorTooltip()?.textContent).toBe(
       "Couldn't reach Dropbox. Check your connection."
     );
   });
@@ -273,6 +279,44 @@ describe("Track", () => {
     expect(screen.getByRole("button").textContent).toContain(
       `Song, ${label[0].toLowerCase()}${label.slice(1)}`
     );
+  });
+
+  it("shows the day of the last change and the avatar of who made it", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-10T12:00:00Z"), toFake: ["Date"] });
+    const store = createStore();
+    store.set(usersAtom, {
+      "dbid:band": {
+        account_id: "dbid:band",
+        name: { abbreviated_name: "SL", display_name: "Sam Lee" },
+      },
+    } as unknown as UserMap);
+    const track = {
+      ...makeTrack(),
+      sharing_info: { modified_by: "dbid:band", parent_shared_folder_id: "1", read_only: false },
+    };
+    render(
+      <Provider store={store}>
+        <Track playlistId={PLAYLIST} index={1} onClick={() => {}} track={track} />
+      </Provider>
+    );
+    vi.useRealTimers();
+
+    const updated = document.querySelector("[class*=updated]");
+    expect(screen.getByText("Oct 1")).toBeTruthy();
+    expect(updated?.textContent).toContain("SL");
+    expect(updated?.textContent).toContain("Updated by Sam Lee");
+    // Read by screen readers as part of the row
+    expect(screen.getByRole("button").textContent).toContain("Updated by Sam Lee on Oct 1");
+  });
+
+  it("shows only the day of the last change when who made it is not known", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-10T12:00:00Z"), toFake: ["Date"] });
+    renderTrack(makeTrack());
+    vi.useRealTimers();
+
+    const updated = document.querySelector("[class*=updated]");
+    expect(updated?.querySelector("[class*=avatar]")).toBeNull();
+    expect(screen.getByRole("button").textContent).toContain("Updated on Oct 1");
   });
 
   it("shows no dot for a track the user heard", () => {

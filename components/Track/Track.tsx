@@ -6,6 +6,7 @@ import { NotesIcon } from "@/components/icons/NotesIcon";
 import { PauseIcon } from "@/components/icons/PauseIcon";
 import { PlayIcon } from "@/components/icons/PlayIcon";
 import { Tooltip } from "@/components/Tooltip/Tooltip";
+import { UpdatedBy } from "@/components/UpdatedBy/UpdatedBy";
 import {
   audioStateAtom,
   playingPlaylistIdAtom,
@@ -17,7 +18,6 @@ import { getModifiedBy, removeExtension } from "@/utils/file";
 import { styleArray } from "@/utils/style";
 import { describeUnheard, UnheardKind } from "@/utils/trackVersions";
 import { getMMSSFromMs } from "@/utils/time";
-import { formatRelative } from "date-fns/formatRelative";
 import { useAtomValue } from "jotai";
 import { MouseEvent, useId } from "react";
 import styles from "./track.module.css";
@@ -88,7 +88,8 @@ export function Track({
   unheard = null,
   unreadChanges = [],
 }: TrackProps) {
-  const user = useAtomValue(userByIdAtom(getModifiedBy(track)));
+  const modifiedBy = getModifiedBy(track);
+  const user = useAtomValue(userByIdAtom(modifiedBy));
   const playingPlaylistId = useAtomValue(playingPlaylistIdAtom);
   const playingTrackId = useAtomValue(playingTrackIdAtom);
   const isPlaying = playingPlaylistId === playlistId && playingTrackId === track.id;
@@ -221,12 +222,7 @@ export function Track({
         {track.duration ? getMMSSFromMs(track.duration * 1000) : "--:--"}
       </span>
       <span className={styles.updated}>
-        <span>
-          Updated {formatRelative(new Date(track.server_modified), new Date())}
-        </span>
-        {user && (
-          <span className={styles.updatedBy}>by {user.name.display_name}</span>
-        )}
+        <UpdatedBy accountId={modifiedBy} updatedAt={track.server_modified} />
       </span>
     </button>
   );
