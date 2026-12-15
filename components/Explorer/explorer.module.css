@@ -49,6 +49,22 @@
   font-size: var(--fs-small);
 }
 
+/* The avatar, then the name, of who last changed the file */
+.modifiedBy {
+  align-items: center;
+  display: flex;
+  gap: var(--space-small);
+  /* Lets a long name shrink in its grid column */
+  min-width: 0;
+}
+
+/* One line, cut short with an ellipsis */
+.modifiedByName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* At most two lines, so a long name fits in the row */
 .entryName {
   -webkit-box-orient: vertical;
