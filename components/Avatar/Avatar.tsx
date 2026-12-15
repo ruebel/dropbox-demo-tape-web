@@ -16,7 +16,11 @@ export function Avatar({ initials, name, size, url }: AvatarProps) {
   const hasError = !!url && url === failedUrl;
 
   return (
-    <div className={styles.avatar}>
+    // The initials, sized to fit the circle, when there is no photo
+    <div
+      className={styles.avatar}
+      style={{ fontSize: Math.round(size * 0.4), height: size, width: size }}
+    >
       {url && !hasError ? (
         <Image
           alt={name || initials || "avatar"}
