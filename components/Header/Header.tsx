@@ -2,7 +2,7 @@
 
 import { useDropboxLogout } from "@/hooks/useDropboxLogout";
 import { useAtomValue } from "jotai";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Avatar } from "@/components/Avatar/Avatar";
 import { Menu } from "@/components/Menu/Menu";
@@ -19,6 +19,9 @@ import styles from "./header.module.css";
 
 export function Header() {
   const [menuPosition, setMenuPosition] = useState<DOMRect | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  // The same function each render, so the menu keeps its listeners
+  const closeMenu = useCallback(() => setMenuPosition(null), []);
   const onLogout = useDropboxLogout();
   const currentUser = useAtomValue(currentUserAtom);
   const isAuthenticated = useAtomValue(isAuthenticatedAtom);
@@ -56,6 +59,7 @@ export function Header() {
       <span />
       <button
         className={styles.menuButton}
+        ref={menuButtonRef}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           setMenuPosition((value) => (value ? null : rect));
@@ -70,12 +74,14 @@ export function Header() {
       </button>
       {menuPosition && (
         <Menu
+          anchorRef={menuButtonRef}
           items={[
             {
               label: "Log out",
               onClick: onLogout,
             },
           ]}
+          onClose={closeMenu}
           position={menuPosition}
         />
       )}

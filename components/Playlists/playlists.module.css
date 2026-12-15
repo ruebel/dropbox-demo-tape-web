@@ -51,16 +51,10 @@
   font-weight: 400;
 }
 
-.modified {
-  color: var(--muted);
-}
-
+/* The avatar of who last changed the playlist, then the day of the change */
 .updated {
-  display: grid;
-  gap: 5px;
   font-size: 14px;
   font-weight: 400;
-  text-align: right;
 
   @media (max-width: 768px) {
     display: none;

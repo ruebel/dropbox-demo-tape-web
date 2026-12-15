@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createStore, Provider } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Explorer } from "@/components/Explorer/Explorer";
-import { EnhancedFileMeta } from "@/utils/types";
+import { usersAtom } from "@/state/users";
+import { EnhancedFileMeta, UserMap } from "@/utils/types";
 
 const band = {
   id: "id:band",
@@ -205,6 +207,41 @@ describe("Entry", () => {
     expect((button as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  async function renderEntryWithUser(entry: EnhancedFileMeta) {
+    const { Entry } = await vi.importActual<
+      typeof import("@/components/Explorer/Entry")
+    >("@/components/Explorer/Entry");
+    const store = createStore();
+    store.set(usersAtom, {
+      "dbid:sam": {
+        account_id: "dbid:sam",
+        name: { abbreviated_name: "SL", display_name: "Sam Lee" },
+      },
+    } as unknown as UserMap);
+    return render(
+      <Provider store={store}>
+        <Entry entry={entry} onClick={vi.fn()} />
+      </Provider>
+    );
+  }
+
+  it("shows the avatar and name of who last changed the file", async () => {
+    await renderEntryWithUser({ ...song, modifiedBy: "dbid:sam" });
+
+    const avatar = screen.getByText("SL");
+    expect(avatar.closest("[aria-hidden=true]")).toBeTruthy();
+    // Screen readers get the name once, from the text
+    expect(screen.getByRole("button").textContent).toContain("Sam Lee");
+    expect(screen.getByText("Sam Lee").closest("[aria-hidden=true]")).toBeNull();
+  });
+
+  it("shows no avatar when who last changed the file is not known", async () => {
+    await renderEntryWithUser({ ...song, modifiedBy: "dbid:unknown" });
+
+    expect(screen.queryByText("SL")).toBeNull();
+    expect(screen.getByRole("button").textContent).not.toContain("Sam Lee");
   });
 });
 

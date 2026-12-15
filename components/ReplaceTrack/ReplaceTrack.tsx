@@ -11,11 +11,11 @@ import {
   transformFile,
 } from "@/utils/file";
 import { replaceItemAtIndex } from "@/utils/list";
+import { formatDay } from "@/utils/noteChanges";
 import { moveTrackNotes } from "@/utils/playlistNotes";
 import { styleArray } from "@/utils/style";
 import { markAddedTracksHeard } from "@/utils/trackVersions";
 import { FileMeta, Playlist, PlaylistTrack } from "@/utils/types";
-import { formatRelative } from "date-fns/formatRelative";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 import styles from "./replaceTrack.module.css";
@@ -123,7 +123,7 @@ export function ReplaceTrack({ playlist, track }: ReplaceTrackProps) {
                 </span>
                 <span className={styles.details}>
                   Updated{" "}
-                  {formatRelative(new Date(file.server_modified), new Date())}
+                  {formatDay(new Date(file.server_modified), new Date())}
                   {sharedFolderId &&
                     file.sharing_info?.parent_shared_folder_id !==
                       sharedFolderId && (

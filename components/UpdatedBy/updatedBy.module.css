@@ -1,0 +1,52 @@
+/* The avatar, then the date, at the right edge of the parent */
+.updatedBy {
+  align-items: center;
+  display: flex;
+  gap: var(--space-small);
+  justify-content: flex-end;
+}
+
+/*
+ * The date text and the avatar each anchor their own Tooltip. Each Tooltip
+ * is hidden until its anchor is hovered, even when the row around it shows
+ * its own Tooltips, such as a failed track's error.
+ */
+.dateText,
+.avatar {
+  display: flex;
+  position: relative;
+  --tooltip-display: none;
+}
+
+.dateText:hover,
+.avatar:hover {
+  --tooltip-display: block;
+}
+
+/*
+ * Wide enough for the widest date in Inter, "May 28, 2025" (6.71em), so the
+ * avatars of every row line up. The text starts at the left, next to the
+ * avatar.
+ */
+.date {
+  display: flex;
+  font-variant-numeric: tabular-nums;
+  min-width: 6.8em;
+  white-space: nowrap;
+}
+
+/* Moves the Tooltip so its arrow, made for a 30px anchor, points at the
+   middle of the 20px avatar */
+.avatar [role="tooltip"] {
+  right: -5px;
+}
+
+/* Read by screen readers, not shown */
+.visuallyHidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}

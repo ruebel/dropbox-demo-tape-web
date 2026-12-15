@@ -9,7 +9,9 @@
   display: grid;
   font-size: 16px;
   gap: 5px;
-  grid-template-columns: 40px 1fr 100px 170px;
+  /* The duration fits "00:00" (45px) with room before the avatar. The last
+     column fits the 20px avatar, a 5px gap, and the 6.8em date box (75px). */
+  grid-template-columns: 40px 1fr 72px 100px;
   margin: 0;
   outline: none;
   padding: var(--space-medium) var(--space-large) var(--space-medium) var(--space-medium);
@@ -194,7 +196,7 @@
 }
 
 .folder {
-  /* Matches the name of who updated the track */
+  /* Dimmer than the track name */
   color: var(--muted);
   /* Right to left, so a long path is cut at its start and keeps its last
      folders */
@@ -215,18 +217,13 @@
   color: var(--secondary);
 }
 
+/* The avatar of who last changed the file, then the day of the change */
 .updated {
   color: var(--secondary);
-  display: grid;
   font-size: 11px;
   line-height: 15px;
-  text-align: right;
 
   @container (max-width: 768px) {
     display: none;
   }
-}
-
-.updatedBy {
-  color: var(--muted);
 }

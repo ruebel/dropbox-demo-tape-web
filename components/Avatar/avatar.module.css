@@ -4,6 +4,8 @@
   border-radius: 50%;
   color: var(--background);
   display: flex;
+  /* Keeps its size in a flex row */
+  flex: none;
   justify-content: center;
   overflow: hidden;
   position: relative;

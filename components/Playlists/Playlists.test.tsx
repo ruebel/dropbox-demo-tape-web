@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { downloadPlaylists, searchPlaylistFiles } from "@/services/playlists";
 import { Playlists } from "@/components/Playlists/Playlists";
 import { useCacheSync } from "@/hooks/useCacheSync";
+import { getUsers } from "@/services/user";
 import { isAuthenticatedAtom } from "@/state/dropbox";
 import { currentUserAtom } from "@/state/users";
 import { transformFile } from "@/utils/file";
@@ -65,6 +66,7 @@ function renderPlaylists(setUp?: (store: ReturnType<typeof createStore>) => void
 describe("Playlists", () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.mocked(getUsers).mockResolvedValue([]);
     vi.mocked(searchPlaylistFiles).mockResolvedValue([
       makeFile("a"),
       makeFile("b"),
@@ -76,6 +78,7 @@ describe("Playlists", () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.clearAllMocks();
   });
 
@@ -152,6 +155,32 @@ describe("Playlists", () => {
     );
     const link = screen.getByRole("link", { name: /Playlist a/ });
     expect(link.contains(icons[0])).toBe(true);
+  });
+
+  it("shows the avatar of who last changed a playlist and the day of the change", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-10T12:00:00Z"), toFake: ["Date"] });
+    vi.mocked(searchPlaylistFiles).mockResolvedValue([
+      {
+        ...makeFile("a"),
+        sharing_info: { modified_by: "dbid:sam", parent_shared_folder_id: "1", read_only: false },
+      } as FileMeta,
+      makeFile("b"),
+    ]);
+    vi.mocked(getUsers).mockResolvedValue([
+      {
+        account_id: "dbid:sam",
+        name: { abbreviated_name: "SL", display_name: "Sam Lee" },
+      } as users.BasicAccount,
+    ]);
+    renderPlaylists();
+
+    // Read by screen readers as part of each link
+    expect(
+      await screen.findByRole("link", { name: /Playlist a.*Updated by Sam Lee on Oct 1/ })
+    ).toBeTruthy();
+    expect(screen.getByText("SL")).toBeTruthy();
+    // No one is known for "b", so it shows only the day
+    expect(screen.getByRole("link", { name: /Playlist b.*Updated on Oct 1/ })).toBeTruthy();
   });
 
   it("marks the playlists with a track or a note that changed since the user saw it", async () => {

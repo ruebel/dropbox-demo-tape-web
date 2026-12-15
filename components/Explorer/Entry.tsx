@@ -1,5 +1,6 @@
 import { EnhancedFileMeta } from "@/utils/types";
 
+import { Avatar } from "@/components/Avatar/Avatar";
 import { AudioIcon } from "@/components/icons/AudioIcon";
 import { CheckboxIcon } from "@/components/icons/CheckboxIcon";
 import { FolderIcon } from "@/components/icons/FolderIcon";
@@ -61,7 +62,22 @@ export function Entry({
           </span>
         )}
         {entry.type === "file" && (
-          <span className={styles.hideOnSmall}>{user?.name?.display_name}</span>
+          <span className={styleArray([styles.modifiedBy, styles.hideOnSmall])}>
+            {user && (
+              <>
+                {/* Screen readers get the name next to it */}
+                <span aria-hidden="true">
+                  <Avatar
+                    initials={user.name.abbreviated_name}
+                    name={user.name.display_name}
+                    size={20}
+                    url={user.profile_photo_url}
+                  />
+                </span>
+                <span className={styles.modifiedByName}>{user.name.display_name}</span>
+              </>
+            )}
+          </span>
         )}
       </div>
     </button>

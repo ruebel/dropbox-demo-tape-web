@@ -88,9 +88,11 @@ button {
   }
 }
 
-a:focus,
-button:focus,
-input:focus {
+/* A ring for keyboard focus only, so a click or tap leaves no ring. A text
+   input shows it for a click too. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
   outline: var(--outline);
 }
 
