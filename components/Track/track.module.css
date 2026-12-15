@@ -9,7 +9,9 @@
   display: grid;
   font-size: 16px;
   gap: 5px;
-  grid-template-columns: 40px 1fr 100px 170px;
+  /* The duration fits "00:00" (45px) with room before the avatar. The last
+     column fits the 20px avatar, a 5px gap, and the 6.8em date box (75px). */
+  grid-template-columns: 40px 1fr 72px 100px;
   margin: 0;
   outline: none;
   padding: var(--space-medium) var(--space-large) var(--space-medium) var(--space-medium);
